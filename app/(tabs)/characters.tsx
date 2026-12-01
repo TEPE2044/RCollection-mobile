@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 
 import { PLACEHOLDER_PORTRAIT } from '@/components/placeholders';
-import { SearchPill } from '@/components/SearchPill';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -95,7 +94,6 @@ export default function CharactersScreen() {
 
   return (
     <ThemedView style={styles.flex}>
-      <SearchPill hint="搜索周边 / 人物 / 作品" />
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.id)}

@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
-import { SearchPill } from '@/components/SearchPill';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -137,7 +136,6 @@ export default function GoodsScreen() {
 
   return (
     <ThemedView style={styles.flex}>
-      <SearchPill hint="搜索周边 / 人物 / 作品" />
       <FlatList
         data={cards}
         keyExtractor={(item) => String(item.id)}
