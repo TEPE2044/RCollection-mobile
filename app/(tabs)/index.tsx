@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
+import { StateView } from '@/components/StateView';
 import { TopSearchBar } from '@/components/TopSearchBar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -141,14 +142,7 @@ export default function GoodsScreen() {
   }
 
   if (error.length > 0 && cards.length === 0) {
-    return (
-      <ThemedView style={styles.center}>
-        <ThemedText style={styles.errorText}>{error}</ThemedText>
-        <Pressable style={[styles.retryButton, { backgroundColor: palette.tint }]} onPress={() => load(true)}>
-          <Text style={styles.retryText}>重试</Text>
-        </Pressable>
-      </ThemedView>
-    );
+    return <StateView text={error} tone="error" retry={() => load(true)} />;
   }
 
   return (
@@ -192,11 +186,7 @@ export default function GoodsScreen() {
             colors={[palette.tint]}
           />
         }
-        ListEmptyComponent={
-          <ThemedView style={styles.center}>
-            <ThemedText>暂无周边数据</ThemedText>
-          </ThemedView>
-        }
+        ListEmptyComponent={<StateView text="暂无周边数据" />}
         ListFooterComponent={
           loadingMore ? (
             <ActivityIndicator style={styles.footer} color={palette.tint} />
@@ -299,10 +289,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     textAlign: 'center',
   },
-  errorText: {
-    color: '#d9534f',
-    textAlign: 'center',
-  },
   errorBar: {
     position: 'absolute',
     bottom: 12,
@@ -316,14 +302,5 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 13,
     textAlign: 'center',
-  },
-  retryButton: {
-    borderRadius: 8,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-  },
-  retryText: {
-    color: '#fff',
-    fontWeight: '600',
   },
 });

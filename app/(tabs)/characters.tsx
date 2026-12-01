@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 
 import { PLACEHOLDER_PORTRAIT } from '@/components/placeholders';
+import { StateView } from '@/components/StateView';
 import { TopSearchBar } from '@/components/TopSearchBar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -113,14 +114,7 @@ export default function CharactersScreen() {
   }
 
   if (error.length > 0 && items.length === 0) {
-    return (
-      <ThemedView style={styles.center}>
-        <ThemedText style={styles.errorText}>{error}</ThemedText>
-        <Pressable style={[styles.retryButton, { backgroundColor: palette.tint }]} onPress={load}>
-          <Text style={styles.retryText}>重试</Text>
-        </Pressable>
-      </ThemedView>
-    );
+    return <StateView text={error} tone="error" retry={load} />;
   }
 
   return (
@@ -174,11 +168,7 @@ export default function CharactersScreen() {
             colors={[palette.tint]}
           />
         }
-        ListEmptyComponent={
-          <ThemedView style={styles.center}>
-            <ThemedText>没有匹配的人物</ThemedText>
-          </ThemedView>
-        }
+        ListEmptyComponent={<StateView text="没有匹配的人物" />}
       />
     </ThemedView>
   );
@@ -252,19 +242,6 @@ const styles = StyleSheet.create({
   countBadgeText: {
     fontSize: 11,
     lineHeight: 15,
-    fontWeight: '600',
-  },
-  errorText: {
-    color: '#d9534f',
-    textAlign: 'center',
-  },
-  retryButton: {
-    borderRadius: 8,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-  },
-  retryText: {
-    color: '#fff',
     fontWeight: '600',
   },
 });

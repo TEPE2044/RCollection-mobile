@@ -16,6 +16,7 @@ import { Image } from 'expo-image';
 import * as FileSystem from 'expo-file-system';
 
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
+import { StateView } from '@/components/StateView';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -159,26 +160,19 @@ export default function GoodsDetailScreen() {
 
   if (error.length > 0 && !detail) {
     return (
-      <ThemedView style={styles.center}>
-        <ThemedText style={styles.errorText}>{error}</ThemedText>
-        <Pressable
-          style={[styles.retryButton, { backgroundColor: palette.tint }]}
-          onPress={() => {
-            setLoading(true);
-            load();
-          }}>
-          <Text style={styles.retryText}>重试</Text>
-        </Pressable>
-      </ThemedView>
+      <StateView
+        text={error}
+        tone="error"
+        retry={() => {
+          setLoading(true);
+          load();
+        }}
+      />
     );
   }
 
   if (!detail) {
-    return (
-      <ThemedView style={styles.center}>
-        <ThemedText>周边不存在或已被删除</ThemedText>
-      </ThemedView>
-    );
+    return <StateView text="周边不存在或已被删除" />;
   }
 
   return (

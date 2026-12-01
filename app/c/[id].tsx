@@ -1,11 +1,12 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { GoodsGrid } from '@/components/GoodsGrid';
 import { HeroHeader } from '@/components/HeroHeader';
+import { StateView } from '@/components/StateView';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { getCharacter, type CharacterDetail } from '@/lib/api/character';
@@ -59,26 +60,19 @@ export default function CharacterDetailScreen() {
 
   if (error.length > 0) {
     return (
-      <ThemedView style={styles.center}>
-        <ThemedText style={styles.errorText}>{error}</ThemedText>
-        <Pressable
-          style={[styles.retryButton, { backgroundColor: palette.tint }]}
-          onPress={() => {
-            setLoading(true);
-            load();
-          }}>
-          <Text style={styles.retryText}>重试</Text>
-        </Pressable>
-      </ThemedView>
+      <StateView
+        text={error}
+        tone="error"
+        retry={() => {
+          setLoading(true);
+          load();
+        }}
+      />
     );
   }
 
   if (!char) {
-    return (
-      <ThemedView style={styles.center}>
-        <ThemedText>人物不存在或已被删除</ThemedText>
-      </ThemedView>
-    );
+    return <StateView text="人物不存在或已被删除" />;
   }
 
   return (
@@ -126,19 +120,6 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '600',
-  },
-  errorText: {
-    color: '#d9534f',
-    textAlign: 'center',
-  },
-  retryButton: {
-    borderRadius: 8,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-  },
-  retryText: {
-    color: '#fff',
     fontWeight: '600',
   },
 });
