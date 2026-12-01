@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
-import { SearchBar } from '@/components/SearchBar';
+import { SearchPill } from '@/components/SearchPill';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -29,8 +29,6 @@ export default function GoodsScreen() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
 
-  const [keyword, setKeyword] = useState('');
-  const [query, setQuery] = useState('');
   const [cards, setCards] = useState<GoodsCard[]>([]);
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
   const [page, setPage] = useState(0);
@@ -40,12 +38,6 @@ export default function GoodsScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-
-  // 400ms 防抖后触发服务端搜索
-  useEffect(() => {
-    const t = setTimeout(() => setQuery(keyword.trim()), 400);
-    return () => clearTimeout(t);
-  }, [keyword]);
 
   const load = useCallback(
     async (reset: boolean) => {
@@ -57,7 +49,7 @@ export default function GoodsScreen() {
         setLoadingMore(true);
       }
       try {
-        const rows = await fetchGoodsPage(target, query);
+        const rows = await fetchGoodsPage(target);
         const paths = rows
           .map((r) => r.coverPath)
           .filter((p): p is string => p !== null);
@@ -79,14 +71,13 @@ export default function GoodsScreen() {
         setLoadingMore(false);
       }
     },
-    [page, query, cards.length],
+    [page, cards.length],
   );
 
   useEffect(() => {
     load(true);
-    // 仅在搜索词变化时重新加载（输入防抖已在上面处理）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
+  }, []);
 
   // 2 列网格：按实测宽度精确切分，末行单元素不拉伸占满
   const cellWidth = gridW > 0 ? (gridW - 20 - 10) / 2 : undefined;
@@ -146,7 +137,7 @@ export default function GoodsScreen() {
 
   return (
     <ThemedView style={styles.flex}>
-      <SearchBar value={keyword} onChangeText={setKeyword} placeholder="搜索周边名称" />
+      <SearchPill hint="搜索周边 / 人物 / 作品" />
       <FlatList
         data={cards}
         keyExtractor={(item) => String(item.id)}
@@ -169,7 +160,7 @@ export default function GoodsScreen() {
         }
         ListEmptyComponent={
           <ThemedView style={styles.center}>
-            <ThemedText>没有匹配的周边</ThemedText>
+            <ThemedText>暂无周边数据</ThemedText>
           </ThemedView>
         }
         ListFooterComponent={
