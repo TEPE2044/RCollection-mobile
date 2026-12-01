@@ -5,18 +5,17 @@
 
 import { Platform } from 'react-native';
 
-// 主色与管理端（naive-ui）保持一致
-const tintColorLight = '#0960bd';
-// 深色模式下主色提亮，保证可读性
-const tintColorDark = '#4c9bff';
+// 主色：设计稿紫色系（dark 模式提亮，保证深底上的可读性）
+const tintColorLight = '#6C4BE8';
+const tintColorDark = '#A78BFA';
 
 export const Colors = {
   light: {
-    text: '#11181C',
-    background: '#fff',
+    text: '#1A1530',
+    background: '#F7F6FC',
     tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
+    icon: '#9A94B8',
+    tabIconDefault: '#9A94B8',
     tabIconSelected: tintColorLight,
   },
   dark: {

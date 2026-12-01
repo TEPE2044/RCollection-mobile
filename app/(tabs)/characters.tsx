@@ -6,8 +6,10 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
+  View,
 } from 'react-native';
 
 import { PLACEHOLDER_PORTRAIT } from '@/components/placeholders';
@@ -17,11 +19,13 @@ import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { listCharacters, type CharacterListItem } from '@/lib/api/character';
+import { listProjectOptions, type ProjectOption } from '@/lib/api/project';
 import { signedUrls } from '@/lib/api/storage';
 import { toApiError } from '@/lib/supabase';
 
 export default function CharactersScreen() {
   const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
   const palette = Colors[colorScheme ?? 'light'];
 
   const [items, setItems] = useState<CharacterListItem[]>([]);
@@ -31,9 +35,14 @@ export default function CharactersScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
+  // 作品筛选：选项来自 listProjectOptions；selectedProject 为 undefined 表示全部作品
+  const [projectOptions, setProjectOptions] = useState<ProjectOption[]>([]);
+  const [optionsReady, setOptionsReady] = useState(false);
+  const [selectedProject, setSelectedProject] = useState<number | undefined>(undefined);
+
   const load = useCallback(async () => {
     try {
-      const rows = await listCharacters();
+      const rows = await listCharacters('', selectedProject);
       const paths = rows
         .map((r) => r.avatar)
         .filter((p): p is string => p !== null);
@@ -46,14 +55,28 @@ export default function CharactersScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [selectedProject]);
 
   useEffect(() => {
     load();
   }, [load]);
 
+  // 作品筛选选项：拉取失败时静默降级（不渲染 chips 行），人物列表照常
+  useEffect(() => {
+    listProjectOptions()
+      .then((rows) => {
+        setProjectOptions(rows);
+        setOptionsReady(true);
+      })
+      .catch(() => setOptionsReady(false));
+  }, []);
+
   // 2 列网格：按实测宽度精确切分，末行单元素不拉伸占满
   const cellWidth = gridW > 0 ? (gridW - 20 - 10) / 2 : undefined;
+  // 设计稿配色：白卡片（dark 深紫黑）、筛选 chip 浅紫底、件数徽标浅紫底
+  const cardBg = isDark ? '#1E1B2E' : '#FFFFFF';
+  const chipBg = isDark ? '#1E1B2E' : '#F0EDFA';
+  const badgeBg = isDark ? '#2A2540' : '#F0EDFA';
 
   const renderItem = ({ item }: { item: CharacterListItem }) => {
     const avatar = item.avatar ? avatarUrls[item.avatar] : undefined;
@@ -61,15 +84,22 @@ export default function CharactersScreen() {
       <Pressable
         style={[styles.cell, cellWidth ? { width: cellWidth } : null]}
         onPress={() => router.push(`/c/${item.id}`)}>
-        <Image
-          source={avatar ? { uri: avatar } : PLACEHOLDER_PORTRAIT}
-          style={styles.portrait}
-          contentFit="cover"
-        />
-        <ThemedText numberOfLines={1} style={styles.name}>
-          {item.name}
-        </ThemedText>
-        <ThemedText style={styles.sub}>{item.goodsCount} 件周边</ThemedText>
+        <View style={[styles.card, { backgroundColor: cardBg }]}>
+          <Image
+            source={avatar ? { uri: avatar } : PLACEHOLDER_PORTRAIT}
+            style={styles.portrait}
+            contentFit="cover"
+          />
+          <View style={styles.cardInfo}>
+            <ThemedText numberOfLines={1} style={styles.name}>
+              {item.name}
+            </ThemedText>
+            {/* 件数徽标：浅紫底 + 紫字 */}
+            <View style={[styles.countBadge, { backgroundColor: badgeBg }]}>
+              <Text style={[styles.countBadgeText, { color: palette.tint }]}>{item.goodsCount} 件周边</Text>
+            </View>
+          </View>
+        </View>
       </Pressable>
     );
   };
@@ -96,6 +126,36 @@ export default function CharactersScreen() {
   return (
     <ThemedView style={styles.flex}>
       <TopSearchBar />
+      {/* 作品筛选 chips：全部作品 + 各作品名（选项拉取失败时不渲染） */}
+      {optionsReady && projectOptions.length > 0 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipsRow}>
+          <Pressable
+            style={[styles.chip, { backgroundColor: selectedProject === undefined ? palette.tint : chipBg }]}
+            onPress={() => setSelectedProject(undefined)}>
+            <Text
+              style={[
+                styles.chipText,
+                { color: selectedProject === undefined ? '#FFFFFF' : palette.text },
+              ]}>
+              全部作品
+            </Text>
+          </Pressable>
+          {projectOptions.map((p) => {
+            const selected = selectedProject === p.id;
+            return (
+              <Pressable
+                key={p.id}
+                style={[styles.chip, { backgroundColor: selected ? palette.tint : chipBg }]}
+                onPress={() => setSelectedProject(p.id)}>
+                <Text style={[styles.chipText, { color: selected ? '#FFFFFF' : palette.text }]}>{p.name}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.id)}
@@ -133,9 +193,25 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 16,
   },
+  chipsRow: {
+    paddingHorizontal: 12,
+    paddingBottom: 8,
+    gap: 8,
+  },
+  chip: {
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  chipText: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+  },
   listContent: {
     padding: 10,
-    gap: 14,
+    paddingTop: 4,
+    gap: 10,
   },
   column: {
     gap: 10,
@@ -143,21 +219,33 @@ const styles = StyleSheet.create({
   cell: {
     // 宽度由 onLayout 实测后精确指定，避免末行单元素被拉伸
   },
+  card: {
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
   portrait: {
     width: '100%',
     aspectRatio: 3 / 4,
-    borderRadius: 12,
+  },
+  cardInfo: {
+    padding: 10,
+    gap: 6,
   },
   name: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: '600',
-    marginTop: 6,
+    fontWeight: '700',
   },
-  sub: {
-    fontSize: 12,
-    lineHeight: 17,
-    opacity: 0.55,
+  countBadge: {
+    alignSelf: 'flex-start',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  countBadgeText: {
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '600',
   },
   errorText: {
     color: '#d9534f',

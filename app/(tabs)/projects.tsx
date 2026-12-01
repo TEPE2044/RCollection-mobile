@@ -8,6 +8,7 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
+  View,
 } from 'react-native';
 
 import { PLACEHOLDER_PORTRAIT } from '@/components/placeholders';
@@ -22,6 +23,7 @@ import { toApiError } from '@/lib/supabase';
 
 export default function ProjectsScreen() {
   const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
   const palette = Colors[colorScheme ?? 'light'];
 
   const [items, setItems] = useState<ProjectListItem[]>([]);
@@ -54,6 +56,9 @@ export default function ProjectsScreen() {
 
   // 2 列网格：按实测宽度精确切分，末行单元素不拉伸占满
   const cellWidth = gridW > 0 ? (gridW - 20 - 10) / 2 : undefined;
+  // 设计稿配色：白卡片（dark 深紫黑）、关联人数徽标浅紫底
+  const cardBg = isDark ? '#1E1B2E' : '#FFFFFF';
+  const badgeBg = isDark ? '#2A2540' : '#F0EDFA';
 
   const renderItem = ({ item }: { item: ProjectListItem }) => {
     const avatar = item.avatar ? avatarUrls[item.avatar] : undefined;
@@ -61,15 +66,22 @@ export default function ProjectsScreen() {
       <Pressable
         style={[styles.cell, cellWidth ? { width: cellWidth } : null]}
         onPress={() => router.push(`/p/${item.id}`)}>
-        <Image
-          source={avatar ? { uri: avatar } : PLACEHOLDER_PORTRAIT}
-          style={styles.portrait}
-          contentFit="cover"
-        />
-        <ThemedText numberOfLines={1} style={styles.name}>
-          {item.name}
-        </ThemedText>
-        <ThemedText style={styles.sub}>{item.characterCount} 位关联人物</ThemedText>
+        <View style={[styles.card, { backgroundColor: cardBg }]}>
+          <Image
+            source={avatar ? { uri: avatar } : PLACEHOLDER_PORTRAIT}
+            style={styles.portrait}
+            contentFit="cover"
+          />
+          <View style={styles.cardInfo}>
+            <ThemedText numberOfLines={1} style={styles.name}>
+              {item.name}
+            </ThemedText>
+            {/* 关联人数徽标：浅紫底 + 紫字 */}
+            <View style={[styles.countBadge, { backgroundColor: badgeBg }]}>
+              <Text style={[styles.countBadgeText, { color: palette.tint }]}>{item.characterCount} 位关联人物</Text>
+            </View>
+          </View>
+        </View>
       </Pressable>
     );
   };
@@ -135,7 +147,8 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: 10,
-    gap: 14,
+    paddingTop: 4,
+    gap: 10,
   },
   column: {
     gap: 10,
@@ -143,21 +156,33 @@ const styles = StyleSheet.create({
   cell: {
     // 宽度由 onLayout 实测后精确指定，避免末行单元素被拉伸
   },
+  card: {
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
   portrait: {
     width: '100%',
     aspectRatio: 3 / 4,
-    borderRadius: 12,
+  },
+  cardInfo: {
+    padding: 10,
+    gap: 6,
   },
   name: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: '600',
-    marginTop: 6,
+    fontWeight: '700',
   },
-  sub: {
-    fontSize: 12,
-    lineHeight: 17,
-    opacity: 0.55,
+  countBadge: {
+    alignSelf: 'flex-start',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  countBadgeText: {
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '600',
   },
   errorText: {
     color: '#d9534f',

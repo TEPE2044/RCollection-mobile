@@ -6,17 +6,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 
-/** 页面顶部搜索入口（长方形，位于状态栏正下方）：点击进入 /search 独立页 */
+/** 页面顶部搜索入口（设计稿风：淡紫底、无边框圆角条，位于状态栏正下方）：点击进入 /search 独立页 */
 export function TopSearchBar() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
   const insets = useSafeAreaInsets();
+  // 搜索条底色：light 淡紫 / dark 深紫黑
+  const barBg = colorScheme === 'dark' ? '#1E1B2E' : '#F0EDFA';
 
   return (
     <View style={[styles.wrap, { backgroundColor: palette.background, paddingTop: insets.top + 8 }]}>
-      <Pressable
-        style={[styles.bar, { backgroundColor: '#00000008', borderColor: '#00000015' }]}
-        onPress={() => router.push('/search')}>
+      <Pressable style={[styles.bar, { backgroundColor: barBg }]} onPress={() => router.push('/search')}>
         <Ionicons name="search-outline" size={18} color={palette.icon} />
         <Text style={[styles.hint, { color: palette.icon }]} numberOfLines={1}>
           搜索周边 / 人物 / 作品
@@ -35,9 +35,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 42,
-    borderRadius: 10,
-    borderWidth: 1,
+    height: 44,
+    borderRadius: 12,
     paddingHorizontal: 12,
   },
   hint: {

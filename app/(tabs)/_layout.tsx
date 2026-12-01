@@ -42,6 +42,11 @@ export default function TabLayout() {
         tabBarActiveTintColor: palette.tint,
         headerShown: false,
         tabBarButton: HapticTab,
+        // Tab 栏：白底（dark 深紫黑），去掉顶部阴影线/上边框
+        tabBarStyle: {
+          backgroundColor: colorScheme === 'dark' ? '#17141F' : '#FFFFFF',
+          borderTopColor: 'transparent',
+        },
       }}>
       <Tabs.Screen
         name="index"

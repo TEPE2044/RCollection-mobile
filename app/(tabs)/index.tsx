@@ -6,6 +6,7 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -22,11 +23,18 @@ import { signedUrls } from '@/lib/api/storage';
 import { toApiError } from '@/lib/supabase';
 
 const PAGE_SIZE = 100;
-// 已拥有徽标色：与 Web 端 naive-ui 成功色一致
-const OWNED_COLOR = '#18a058';
+
+/** 拥有状态筛选：对应 have=undefined/true/false */
+type HaveFilter = boolean | undefined;
+const HAVE_FILTERS: { key: string; label: string; value: HaveFilter }[] = [
+  { key: 'all', label: '全部', value: undefined },
+  { key: 'owned', label: '已拥有', value: true },
+  { key: 'wanted', label: '未拥有', value: false },
+];
 
 export default function GoodsScreen() {
   const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
   const palette = Colors[colorScheme ?? 'light'];
 
   const [cards, setCards] = useState<GoodsCard[]>([]);
@@ -38,6 +46,7 @@ export default function GoodsScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [haveFilter, setHaveFilter] = useState<HaveFilter>(undefined);
 
   const load = useCallback(
     async (reset: boolean) => {
@@ -49,7 +58,7 @@ export default function GoodsScreen() {
         setLoadingMore(true);
       }
       try {
-        const rows = await fetchGoodsPage(target);
+        const rows = await fetchGoodsPage(target, '', haveFilter);
         const paths = rows
           .map((r) => r.coverPath)
           .filter((p): p is string => p !== null);
@@ -71,22 +80,28 @@ export default function GoodsScreen() {
         setLoadingMore(false);
       }
     },
-    [page, cards.length],
+    [page, cards.length, haveFilter],
   );
 
+  // 首次加载与切换拥有状态筛选都从第 0 页重新拉取
   useEffect(() => {
     load(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [haveFilter]);
 
   // 2 列网格：按实测宽度精确切分，末行单元素不拉伸占满
   const cellWidth = gridW > 0 ? (gridW - 20 - 10) / 2 : undefined;
+  // 设计稿配色：白卡片（dark 深紫黑）、筛选 chip 浅紫底
+  const cardBg = isDark ? '#1E1B2E' : '#FFFFFF';
+  const chipBg = isDark ? '#1E1B2E' : '#F0EDFA';
+  const codeColor = isDark ? '#9BA1A6' : '#8A85A0';
+  const tagColor = isDark ? '#8F8AA8' : '#9A94B8';
 
   const renderItem = ({ item }: { item: GoodsCard }) => {
     const cover = item.coverPath ? coverUrls[item.coverPath] : undefined;
     return (
       <Pressable
-        style={[styles.card, cellWidth ? { width: cellWidth } : null, { backgroundColor: palette.background }]}
+        style={[styles.card, cellWidth ? { width: cellWidth } : null, { backgroundColor: cardBg }]}
         onPress={() => router.push(`/goods/${item.id}`)}>
         <View style={styles.coverWrap}>
           <Image
@@ -94,7 +109,8 @@ export default function GoodsScreen() {
             style={styles.cover}
             contentFit="cover"
           />
-          <View style={[styles.ownBadge, { backgroundColor: item.have ? OWNED_COLOR : '#7a7a7a' }]}>
+          {/* 封面左上角拥有状态 chip：紫底白字 / 灰底白字 */}
+          <View style={[styles.ownBadge, { backgroundColor: item.have ? palette.tint : '#7a7a7a' }]}>
             <Text style={styles.ownBadgeText}>{item.have ? '已拥有' : '未拥有'}</Text>
           </View>
         </View>
@@ -102,12 +118,12 @@ export default function GoodsScreen() {
           <ThemedText numberOfLines={1} style={styles.name}>
             {item.name}
           </ThemedText>
-          <ThemedText style={styles.code}>
+          <ThemedText numberOfLines={1} style={[styles.code, { color: codeColor }]}>
             {item.code}
             {item.qty > 1 ? ` · ×${item.qty}` : ''}
           </ThemedText>
           {item.tagNames.length > 0 && (
-            <ThemedText numberOfLines={1} style={styles.tags}>
+            <ThemedText numberOfLines={1} style={[styles.tags, { color: tagColor }]}>
               {item.tagNames.join(' / ')}
             </ThemedText>
           )}
@@ -138,6 +154,23 @@ export default function GoodsScreen() {
   return (
     <ThemedView style={styles.flex}>
       <TopSearchBar />
+      {/* 拥有状态筛选 chips：全部 / 已拥有 / 未拥有 */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chipsRow}>
+        {HAVE_FILTERS.map((f) => {
+          const selected = haveFilter === f.value;
+          return (
+            <Pressable
+              key={f.key}
+              style={[styles.chip, { backgroundColor: selected ? palette.tint : chipBg }]}
+              onPress={() => setHaveFilter(f.value)}>
+              <Text style={[styles.chipText, { color: selected ? '#FFFFFF' : palette.text }]}>{f.label}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
       <FlatList
         data={cards}
         keyExtractor={(item) => String(item.id)}
@@ -192,18 +225,32 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 16,
   },
+  chipsRow: {
+    paddingHorizontal: 12,
+    paddingBottom: 8,
+    gap: 8,
+  },
+  chip: {
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  chipText: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+  },
   listContent: {
     padding: 10,
-    paddingTop: 8,
-    gap: 8,
+    paddingTop: 4,
+    gap: 10,
   },
   column: {
     gap: 10,
   },
   card: {
-    borderRadius: 10,
+    borderRadius: 16,
     overflow: 'hidden',
-    elevation: 1,
   },
   coverWrap: {
     position: 'relative',
@@ -216,7 +263,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 6,
     left: 6,
-    borderRadius: 6,
+    borderRadius: 8,
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
@@ -226,23 +273,21 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   info: {
-    padding: 8,
-    gap: 2,
+    padding: 10,
+    gap: 3,
   },
   name: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   code: {
     fontSize: 12,
     lineHeight: 17,
-    opacity: 0.6,
   },
   tags: {
     fontSize: 11,
     lineHeight: 16,
-    opacity: 0.5,
   },
   footer: {
     paddingVertical: 12,
