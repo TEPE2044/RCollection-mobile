@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: 14,
     padding: 16,
   },
   chipsScroll: {
@@ -200,10 +200,12 @@ const styles = StyleSheet.create({
     flexGrow: 0,
   },
   chipsRow: {
+    // 注意：这里不能加 alignItems: 'flex-start'——会让横滑容器纵向按内容收缩、
+    // 裁掉 chip 胶囊下缘，视觉上文字贴死下方列表（纵向拉伸由 flexGrow: 0 兜住）
     paddingHorizontal: 12,
-    paddingBottom: 8,
+    paddingTop: 2,
+    paddingBottom: 10,
     gap: 8,
-    alignItems: 'flex-start',
   },
   chip: {
     borderRadius: 999,
@@ -217,7 +219,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: 10,
-    paddingTop: 4,
+    paddingTop: 6,
     gap: 10,
   },
   column: {
