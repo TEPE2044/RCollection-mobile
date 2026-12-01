@@ -46,8 +46,22 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: '周边清单',
-          tabBarIcon: ({ color }) => <Ionicons size={26} name="cube-outline" color={color} />,
+          title: '周边',
+          tabBarIcon: ({ color }) => <Ionicons size={26} name="grid-outline" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="characters"
+        options={{
+          title: '人物',
+          tabBarIcon: ({ color }) => <Ionicons size={26} name="people-outline" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="projects"
+        options={{
+          title: '作品',
+          tabBarIcon: ({ color }) => <Ionicons size={26} name="film-outline" color={color} />,
         }}
       />
       <Tabs.Screen

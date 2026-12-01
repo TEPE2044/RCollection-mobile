@@ -5,8 +5,10 @@
 
 import { Platform } from 'react-native';
 
-const tintColorLight = '#0a7ea4';
-const tintColorDark = '#fff';
+// 主色与管理端（naive-ui）保持一致
+const tintColorLight = '#0960bd';
+// 深色模式下主色提亮，保证可读性
+const tintColorDark = '#4c9bff';
 
 export const Colors = {
   light: {
