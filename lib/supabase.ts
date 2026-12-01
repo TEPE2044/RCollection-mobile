@@ -1,4 +1,5 @@
 import 'react-native-url-polyfill/auto';
+import { Platform } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import type { Database } from './database.types';
@@ -18,12 +19,26 @@ const fetchWithTimeout: typeof fetch = (input, init) => {
   return fetch(input, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
 };
 
-// Auth 会话持久化：SecureStore（Android 走加密存储），登录态重启不丢。
-// 注意 SecureStore 单条上限约 2KB，当前单账号 session JSON 在限额内。
+// Auth 会话持久化按平台分流：
+// - 原生（Android）：SecureStore 加密存储，登录态重启不丢。单条上限约 2KB，单账号 session JSON 在限额内
+// - Web（浏览器预览用）：SecureStore 原生方法不存在（getValueWithKeyAsync is not a function），
+//   会整页崩白，改走 localStorage
 const SecureStoreAdapter = {
   getItem: (key: string) => SecureStore.getItemAsync(key),
   setItem: (key: string, value: string) => SecureStore.setItemAsync(key, value),
   removeItem: (key: string) => SecureStore.deleteItemAsync(key),
+};
+
+const LocalStorageAdapter = {
+  getItem: (key: string) => Promise.resolve(window.localStorage.getItem(key)),
+  setItem: (key: string, value: string) => {
+    window.localStorage.setItem(key, value);
+    return Promise.resolve();
+  },
+  removeItem: (key: string) => {
+    window.localStorage.removeItem(key);
+    return Promise.resolve();
+  },
 };
 
 export const supabase = createClient<Database>(
@@ -31,7 +46,7 @@ export const supabase = createClient<Database>(
   SUPABASE_KEY as string,
   {
     global: { fetch: fetchWithTimeout },
-    auth: { storage: SecureStoreAdapter },
+    auth: { storage: Platform.OS === 'web' ? LocalStorageAdapter : SecureStoreAdapter },
   },
 );
 
