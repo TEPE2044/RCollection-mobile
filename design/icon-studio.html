@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<!-- 基于 templates/viewer.html 构建：保留结构/品牌样式/种子控件，替换算法与参数 -->
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RCollection 视觉生成器 · 引力收藏馆</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --anthropic-dark: #141413;
+            --anthropic-light: #faf9f5;
+            --anthropic-mid-gray: #b0aea5;
+            --anthropic-light-gray: #e8e6dc;
+            --anthropic-orange: #d97757;
+            --anthropic-blue: #6a9bcc;
+            --anthropic-green: #788c5d;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, var(--anthropic-light) 0%, #f5f3ee 100%);
+            min-height: 100vh;
+            color: var(--anthropic-dark);
+        }
+        .container { display: flex; min-height: 100vh; padding: 20px; gap: 20px; }
+        .sidebar {
+            width: 320px; flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 24px; border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(20, 20, 19, 0.1);
+            overflow-y: auto; overflow-x: hidden;
+        }
+        .sidebar h1 { font-family: 'Lora', serif; font-size: 24px; font-weight: 500; margin-bottom: 8px; }
+        .sidebar .subtitle { color: var(--anthropic-mid-gray); font-size: 14px; margin-bottom: 32px; line-height: 1.4; }
+        .control-section { margin-bottom: 32px; }
+        .control-section h3 { font-size: 16px; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+        .control-section h3::before { content: '•'; color: var(--anthropic-orange); font-weight: bold; }
+        .seed-input {
+            width: 100%; background: var(--anthropic-light); padding: 12px; border-radius: 8px;
+            font-family: 'Courier New', monospace; font-size: 14px; margin-bottom: 12px;
+            border: 1px solid var(--anthropic-light-gray); text-align: center;
+        }
+        .seed-input:focus { outline: none; border-color: var(--anthropic-orange); box-shadow: 0 0 0 2px rgba(217,119,87,.1); background: white; }
+        .seed-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+        .regen-button { margin-bottom: 0; }
+        .control-group { margin-bottom: 20px; }
+        .control-group label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 8px; }
+        .slider-container { display: flex; align-items: center; gap: 12px; }
+        .slider-container input[type="range"] {
+            flex: 1; height: 4px; background: var(--anthropic-light-gray); border-radius: 2px;
+            outline: none; -webkit-appearance: none;
+        }
+        .slider-container input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 16px; height: 16px;
+            background: var(--anthropic-orange); border-radius: 50%; cursor: pointer; transition: all .2s ease;
+        }
+        .slider-container input[type="range"]::-moz-range-thumb {
+            width: 16px; height: 16px; background: var(--anthropic-orange); border-radius: 50%; border: none; cursor: pointer;
+        }
+        .value-display { font-family: 'Courier New', monospace; font-size: 12px; color: var(--anthropic-mid-gray); min-width: 60px; text-align: right; }
+        .color-group { margin-bottom: 16px; }
+        .color-group label { display: block; font-size: 12px; color: var(--anthropic-mid-gray); margin-bottom: 4px; }
+        .color-picker-container { display: flex; align-items: center; gap: 8px; }
+        .color-picker-container input[type="color"] {
+            width: 32px; height: 32px; border: none; border-radius: 6px; cursor: pointer; background: none; padding: 0;
+        }
+        .color-value { font-family: 'Courier New', monospace; font-size: 12px; color: var(--anthropic-mid-gray); }
+        .button {
+            background: var(--anthropic-orange); color: white; border: none; padding: 10px 16px;
+            border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer;
+            transition: all .2s ease; width: 100%;
+        }
+        .button:hover { background: #c86641; transform: translateY(-1px); }
+        .button:active { transform: translateY(0); }
+        .button.secondary { background: var(--anthropic-blue); }
+        .button.secondary:hover { background: #5a8bb8; }
+        .button.tertiary { background: var(--anthropic-green); }
+        .button.tertiary:hover { background: #6b7b52; }
+        .button-row { display: flex; gap: 8px; }
+        .button-row .button { flex: 1; }
+        .canvas-area { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; }
+        #canvas-container {
+            width: 100%; max-width: 1000px; border-radius: 12px; overflow: hidden;
+            box-shadow: 0 20px 40px rgba(20, 20, 19, 0.1); background: white;
+        }
+        #canvas-container canvas { display: block; width: 100% !important; height: auto !important; }
+        .loading { display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--anthropic-mid-gray); }
+        @media (max-width: 600px) {
+            .container { flex-direction: column; }
+            .sidebar { width: 100%; }
+            .canvas-area { padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <h1>引力收藏馆</h1>
+            <div class="subtitle">RCollection 应用视觉生成器：应用图标 / 自适应分层 / 看板娘 / 占位图。同一 seed 永远产出同一套视觉。</div>
+
+            <!-- Seed Section (FIXED) -->
+            <div class="control-section">
+                <h3>Seed</h3>
+                <input type="number" id="seed-input" class="seed-input" value="721024" onchange="updateSeed()">
+                <div class="seed-controls">
+                    <button class="button secondary" onclick="previousSeed()">← Prev</button>
+                    <button class="button secondary" onclick="nextSeed()">Next →</button>
+                </div>
+                <button class="button tertiary regen-button" onclick="randomSeedAndUpdate()">↻ Random</button>
+            </div>
+
+            <!-- Parameters Section -->
+            <div class="control-section">
+                <h3>Parameters</h3>
+                <div class="control-group">
+                    <label>星轨密度</label>
+                    <div class="slider-container">
+                        <input type="range" id="trailCount" min="40" max="320" step="20" value="160" oninput="updateParam('trailCount', this.value)">
+                        <span class="value-display" id="trailCount-value">160</span>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>引力强度</label>
+                    <div class="slider-container">
+                        <input type="range" id="gravity" min="0.3" max="1.5" step="0.1" value="0.8" oninput="updateParam('gravity', this.value)">
+                        <span class="value-display" id="gravity-value">0.8</span>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>颗粒感</label>
+                    <div class="slider-container">
+                        <input type="range" id="grain" min="0" max="8" step="1" value="3" oninput="updateParam('grain', this.value)">
+                        <span class="value-display" id="grain-value">3</span>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>圆角柔和度</label>
+                    <div class="slider-container">
+                        <input type="range" id="corner" min="60" max="300" step="20" value="220" oninput="updateParam('corner', this.value)">
+                        <span class="value-display" id="corner-value">220</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Colors Section -->
+            <div class="control-section">
+                <h3>Colors</h3>
+                <div class="color-group">
+                    <label>暖场（米）</label>
+                    <div class="color-picker-container">
+                        <input type="color" id="warm" value="#f3e3d0" onchange="updateColor('warm', this.value)">
+                        <span class="color-value" id="warm-value">#f3e3d0</span>
+                    </div>
+                </div>
+                <div class="color-group">
+                    <label>冷场（雾蓝）</label>
+                    <div class="color-picker-container">
+                        <input type="color" id="cool" value="#c9d9e9" onchange="updateColor('cool', this.value)">
+                        <span class="color-value" id="cool-value">#c9d9e9</span>
+                    </div>
+                </div>
+                <div class="color-group">
+                    <label>星光</label>
+                    <div class="color-picker-container">
+                        <input type="color" id="star" value="#f0c75e" onchange="updateColor('star', this.value)">
+                        <span class="color-value" id="star-value">#f0c75e</span>
+                    </div>
+                </div>
+                <div class="color-group">
+                    <label>发色</label>
+                    <div class="color-picker-container">
+                        <input type="color" id="hair" value="#8f7bb8" onchange="updateColor('hair', this.value)">
+                        <span class="color-value" id="hair-value">#8f7bb8</span>
+                    </div>
+                </div>
+                <div class="color-group">
+                    <label>瞳色</label>
+                    <div class="color-picker-container">
+                        <input type="color" id="eye" value="#5a8fc4" onchange="updateColor('eye', this.value)">
+                        <span class="color-value" id="eye-value">#5a8fc4</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Export Section -->
+            <div class="control-section">
+                <h3>导出 PNG</h3>
+                <div class="button-row" style="margin-bottom:8px">
+                    <button class="button" onclick="exportPNG('icon')">应用图标</button>
+                    <button class="button" onclick="exportPNG('fg')">自适应前景</button>
+                </div>
+                <div class="button-row" style="margin-bottom:8px">
+                    <button class="button" onclick="exportPNG('bg')">自适应背景</button>
+                    <button class="button" onclick="exportPNG('mono')">单色层</button>
+                </div>
+                <div class="button-row" style="margin-bottom:8px">
+                    <button class="button secondary" onclick="exportPNG('mascot')">看板娘</button>
+                    <button class="button secondary" onclick="exportPNG('phPortrait')">肖像占位</button>
+                </div>
+                <div class="button-row">
+                    <button class="button secondary" onclick="exportPNG('phGoods')">周边占位</button>
+                    <span style="flex:1"></span>
+                </div>
+            </div>
+
+            <!-- Actions Section (FIXED) -->
+            <div class="control-section">
+                <h3>Actions</h3>
+                <div class="button-row">
+                    <button class="button" onclick="resetParameters()">Reset</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="canvas-area">
+            <div id="canvas-container">
+                <div class="loading">正在初始化引力场…</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ═══════════════════════ 参数 ═══════════════════════
+        let params = {
+            seed: 721024,
+            trailCount: 160,
+            gravity: 0.8,
+            grain: 3,
+            corner: 220,
+            warm: '#f3e3d0',
+            cool: '#c9d9e9',
+            star: '#f0c75e',
+            hair: '#8f7bb8',
+            eye: '#5a8fc4'
+        };
+        let defaultParams = {...params};
+
+        // ═══════════════════════ 自带种子随机 / 值噪声（p5.Graphics 没有 random/noise，必须自备） ═══════════════════════
+        const R = {
+            _s: 1,
+            seed(n) { this._s = (n | 0) || 1; },
+            // mulberry32 PRNG
+            rnd() {
+                this._s = (this._s + 0x6D2B79F5) | 0;
+                let t = this._s;
+                t = Math.imul(t ^ (t >>> 15), t | 1);
+                t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            },
+            random(a, b) {
+                if (a === undefined) return this.rnd();
+                if (b === undefined) return this.rnd() * a;
+                return a + this.rnd() * (b - a);
+            },
+            // 简化 3D 值噪声：晶格哈希 + 平滑插值
+            h3(x, y, z) {
+                let h = (x * 374761393 + y * 668265263 + z * 1274126177) | 0;
+                h = Math.imul(h ^ (h >>> 13), 1274126177);
+                return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+            },
+            fade(t) { return t * t * (3 - 2 * t); },
+            noise(x, y = 0, z = 0) {
+                const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+                const xf = this.fade(x - xi), yf = this.fade(y - yi), zf = this.fade(z - zi);
+                const lerp = (a, b, t) => a + (b - a) * t;
+                const v000 = this.h3(xi, yi, zi), v100 = this.h3(xi + 1, yi, zi);
+                const v010 = this.h3(xi, yi + 1, zi), v110 = this.h3(xi + 1, yi + 1, zi);
+                const v001 = this.h3(xi, yi, zi + 1), v101 = this.h3(xi + 1, yi, zi + 1);
+                const v011 = this.h3(xi, yi + 1, zi + 1), v111 = this.h3(xi + 1, yi + 1, zi + 1);
+                return lerp(
+                    lerp(lerp(v000, v100, xf), lerp(v010, v110, xf), yf),
+                    lerp(lerp(v001, v101, xf), lerp(v011, v111, xf), yf),
+                    zf
+                );
+            }
+        };
+
+        // ═══════════════════════ 工具 ═══════════════════════
+        const hex2rgb = (h) => {
+            const n = parseInt(h.slice(1), 16);
+            return [ (n>>16)&255, (n>>8)&255, n&255 ];
+        };
+        const mix = (a, b, t) => [
+            Math.round(a[0]+(b[0]-a[0])*t),
+            Math.round(a[1]+(b[1]-a[1])*t),
+            Math.round(a[2]+(b[2]-a[2])*t)
+        ];
+        const rgbC = (g, c) => g.color(c[0], c[1], c[2]);
+        const hexC = (g, hex, alpha = 255) => { const c = hex2rgb(hex); return g.color(c[0], c[1], c[2], alpha); };
+
+        // 温度场：暖(左上)→冷(右下) 对角渐变
+        function drawGradient(g, w, h, c1, c2) {
+            g.noStroke();
+            const a = hex2rgb(c1), b = hex2rgb(c2);
+            const cols = 64, rows = 64;
+            const cw = w / cols, ch = h / rows;
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const t = (c / (cols - 1)) * 0.45 + (r / (rows - 1)) * 0.55;
+                    const cc = mix(a, b, t);
+                    g.fill(cc[0], cc[1], cc[2]);
+                    g.rect(c * cw, r * ch, cw + 1, ch + 1);
+                }
+            }
+        }
+
+        // 物质场：细颗粒噪声
+        function drawGrain(g, w, h, amount) {
+            if (amount <= 0) return;
+            g.noStroke();
+            const n = Math.floor((w * h) / 900 * amount);
+            for (let i = 0; i < n; i++) {
+                const x = R.random(w), y = R.random(h);
+                const dark = R.rnd() > 0.5;
+                const v = dark ? 60 : 255;
+                g.fill(v, v, dark ? 70 : 255, R.random(6, 16));
+                g.rect(x, y, 1.4, 1.4);
+            }
+        }
+
+        // 光斑（柔和光点）
+        function drawBokeh(g, w, h, n) {
+            g.noStroke();
+            for (let i = 0; i < n; i++) {
+                const x = R.random(w), y = R.random(h);
+                const r = R.random(w * 0.01, w * 0.045);
+                g.fill(255, 255, 255, R.random(20, 60));
+                g.circle(x, y, r * 2);
+                g.fill(255, 255, 255, R.random(60, 110));
+                g.circle(x, y, r * 0.6);
+            }
+        }
+
+        // 五角星
+        function star5(g, x, y, r, rot) {
+            g.push();
+            g.translate(x, y);
+            g.rotate(rot);
+            g.beginShape();
+            for (let i = 0; i < 10; i++) {
+                const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+                const rad = i % 2 === 0 ? r : r * 0.42;
+                g.vertex(Math.cos(ang) * rad, Math.sin(ang) * rad);
+            }
+            g.endShape(g.CLOSE);
+            g.pop();
+        }
+
+        // 圆角方盒（收藏盒）
+        function drawBox(g, cx, cy, size, rad, strokeCol, weight) {
+            g.push();
+            g.translate(cx, cy);
+            g.noFill();
+            g.stroke(strokeCol);
+            g.strokeWeight(weight);
+            g.rect(-size / 2, -size / 2, size, size, rad * 0.24);
+            g.strokeWeight(weight * 0.5);
+            g.rect(-size / 2 + size * 0.12, -size / 2 + size * 0.12, size * 0.76, size * 0.76, rad * 0.18);
+            g.pop();
+        }
+
+        // 引力星轨：粒子从外圈沿噪声弧线收向中心
+        function drawTrails(g, w, count, gravity, accent) {
+            const c = hex2rgb(accent);
+            const S = w;
+            g.noFill();
+            for (let i = 0; i < count; i++) {
+                const ang0 = R.random(Math.PI * 2);
+                const r0 = S * R.random(0.42, 0.68);
+                const steps = Math.floor(R.random(18, 42));
+                g.stroke(c[0], c[1], c[2], R.random(24, 90));
+                g.strokeWeight(R.random(0.6, 1.8) * (S / 1024));
+                g.beginShape();
+                let x = S / 2 + Math.cos(ang0) * r0;
+                let y = S / 2 + Math.sin(ang0) * r0;
+                for (let s = 0; s < steps; s++) {
+                    g.vertex(x, y);
+                    const n = R.noise(x * 0.004 * S / 1024, y * 0.004 * S / 1024, s * 0.05) * Math.PI * 2.4;
+                    const pull = gravity * (S * 0.0011);
+                    const nx = x + Math.cos(n) * pull - (x - S / 2) / (S * 0.02) * pull * 0.55;
+                    const ny = y + Math.sin(n) * pull - (y - S / 2) / (S * 0.02) * pull * 0.55;
+                    x = nx; y = ny;
+                    if (Math.hypot(x - S / 2, y - S / 2) < S * 0.14) break;
+                }
+                g.endShape();
+            }
+        }
+
+        // ═══════════════════════ 主视图（应用图标） ═══════════════════════
+        function drawIcon(g, S) {
+            R.seed(params.seed);
+            drawGradient(g, S, S, params.warm, params.cool);
+            drawTrails(g, S, Math.round(params.trailCount * 0.6), params.gravity, params.star);
+            drawBox(g, S / 2, S / 2, S * 0.5, params.corner, hexC(g, params.warm, 235), S * 0.02);
+            drawBox(g, S / 2, S / 2, S * 0.5, params.corner, hexC(g, '#ffffff', 120), S * 0.008);
+            // 正在收入盒中的星
+            const starR = S * 0.11;
+            g.fill(hexC(g, params.star, 255));
+            star5(g, S / 2, S / 2 - S * 0.055, starR, -0.15 + R.random(-0.03, 0.03));
+            g.fill(255, 255, 255, 180);
+            star5(g, S / 2 - starR * 0.22, S / 2 - S * 0.055 - starR * 0.3, starR * 0.22, 0.4);
+            drawBokeh(g, S, S, 10);
+            drawGrain(g, S, S, params.grain);
+        }
+
+        // ═══════════════════════ 看板娘（扁平矢量二次元少女，17-19 岁清瘦比例） ═══════════════════════
+        function drawMascot(g, S, withBg) {
+            R.seed(params.seed);
+            g.clear();
+            if (withBg) {
+                drawGradient(g, S, S, params.warm, params.cool);
+                drawTrails(g, S, Math.round(params.trailCount * 0.25), params.gravity, params.star);
+            }
+            const u = S / 1024;
+            const cx = S / 2;
+
+            const skin = g.color(255, 232, 219);
+            const skinShade = g.color(250, 214, 199);
+            const hc = hex2rgb(params.hair);
+            const hairC = rgbC(g, hc);
+            const hairDark = g.color(hc[0] * 0.82, hc[1] * 0.82, hc[2] * 0.85);
+            const ec = hex2rgb(params.eye);
+            const eyeC = rgbC(g, ec);
+            const line = g.color(70, 58, 66, 220);
+
+            // ---- 后发（大轮廓） ----
+            g.noStroke();
+            g.fill(hairDark);
+            g.beginShape();
+            g.vertex(cx - 330*u, 980*u);
+            g.bezierVertex(cx - 400*u, 640*u, cx - 380*u, 380*u, cx - 250*u, 260*u);
+            g.bezierVertex(cx - 150*u, 170*u, cx + 150*u, 170*u, cx + 250*u, 260*u);
+            g.bezierVertex(cx + 380*u, 380*u, cx + 400*u, 640*u, cx + 330*u, 980*u);
+            g.endShape(g.CLOSE);
+
+            // ---- 脖子（先画，被脸和肩压住边缘） ----
+            g.fill(skinShade);
+            g.rect(cx - 42*u, 740*u, 84*u, 100*u, 20*u);
+
+            // ---- 肩部 ----
+            g.fill(hairDark);
+            g.beginShape();
+            g.vertex(cx - 240*u, 1024*u);
+            g.bezierVertex(cx - 230*u, 880*u, cx - 140*u, 830*u, cx - 60*u, 810*u);
+            g.vertex(cx + 60*u, 810*u);
+            g.bezierVertex(cx + 140*u, 830*u, cx + 230*u, 880*u, cx + 240*u, 1024*u);
+            g.endShape(g.CLOSE);
+            // 水手领
+            g.fill(255, 252, 250);
+            g.beginShape();
+            g.vertex(cx - 58*u, 812*u);
+            g.vertex(cx + 58*u, 812*u);
+            g.vertex(cx, 900*u);
+            g.endShape(g.CLOSE);
+            g.stroke(hexC(g, params.eye, 200));
+            g.strokeWeight(7*u);
+            g.noFill();
+            g.line(cx - 58*u, 814*u, cx, 886*u);
+            g.line(cx + 58*u, 814*u, cx, 886*u);
+            g.noStroke();
+
+            // ---- 双马尾 ----
+            g.fill(hairC);
+            for (const side of [-1, 1]) {
+                g.beginShape();
+                g.vertex(cx + side * 265*u, 350*u);
+                g.bezierVertex(cx + side * 430*u, 480*u, cx + side * 452*u, 760*u, cx + side * 360*u, 975*u);
+                g.bezierVertex(cx + side * 300*u, 850*u, cx + side * 285*u, 640*u, cx + side * 205*u, 470*u);
+                g.endShape(g.CLOSE);
+            }
+            // 发饰小星
+            g.fill(hexC(g, params.star, 255));
+            star5(g, cx - 262*u, 352*u, 34*u, 0.2);
+            star5(g, cx + 262*u, 352*u, 34*u, -0.3);
+
+            // ---- 脸 ----
+            g.fill(skin);
+            g.beginShape();
+            g.vertex(cx - 235*u, 430*u);
+            g.bezierVertex(cx - 238*u, 560*u, cx - 195*u, 660*u, cx - 118*u, 735*u);
+            g.bezierVertex(cx - 80*u, 772*u, cx + 80*u, 772*u, cx + 118*u, 735*u);
+            g.bezierVertex(cx + 195*u, 660*u, cx + 238*u, 560*u, cx + 235*u, 430*u);
+            g.endShape(g.CLOSE);
+            // 耳朵
+            for (const side of [-1, 1]) {
+                g.ellipse(cx + side * 238*u, 470*u, 42*u, 62*u);
+            }
+
+            // ---- 前发：刘海（尖峰束，发梢位置由种子微扰） ----
+            g.fill(hairC);
+            g.beginShape();
+            g.vertex(cx - 250*u, 435*u);
+            g.bezierVertex(cx - 262*u, 255*u, cx - 140*u, 178*u, cx, 176*u);
+            g.bezierVertex(cx + 140*u, 178*u, cx + 262*u, 255*u, cx + 250*u, 435*u);
+            // 右→左走一排刘海尖
+            const tips = [235, 132, 30, -132, -235];
+            for (let i = 0; i < tips.length; i++) {
+                const tipX = cx + tips[i] * u + R.random(-12, 12) * u;
+                const tipY = (455 + R.random(15, 55)) * u;
+                const midX = tipX - (tips[i + 1] !== undefined ? (tips[i] - tips[i + 1]) / 2 : 100) * u;
+                const notchY = (345 + R.random(0, 30)) * u;
+                g.bezierVertex(tipX + 16*u, tipY - 55*u, midX + 30*u, notchY + 20*u, midX, notchY);
+                const nextTip = tips[i + 1] !== undefined ? cx + tips[i + 1] * u : cx - 250 * u;
+                g.bezierVertex(midX - 26*u, notchY + 26*u, nextTip + 30*u, 400*u, nextTip, i === tips.length - 1 ? 435 * u : (450 + R.random(10, 40)) * u);
+            }
+            g.endShape(g.CLOSE);
+            // 呆毛（噪声卷曲）
+            g.noFill();
+            g.stroke(hairC);
+            g.strokeWeight(16*u);
+            g.strokeCap(g.ROUND);
+            g.beginShape();
+            let hx = cx, hy = 182*u;
+            g.vertex(hx, hy);
+            for (let s = 0; s < 6; s++) {
+                const n = R.noise(s * 0.5) * 90 - 45;
+                hx += n * u;
+                hy -= (34 - s * 4) * u;
+                g.vertex(hx, hy);
+            }
+            g.endShape();
+
+            // ---- 眉 ----
+            g.noFill();
+            g.stroke(line);
+            g.strokeWeight(5*u);
+            g.strokeCap(g.ROUND);
+            g.bezier(cx - 150*u, 460*u, cx - 120*u, 442*u, cx - 85*u, 440*u, cx - 60*u, 452*u);
+            g.bezier(cx + 60*u, 452*u, cx + 85*u, 440*u, cx + 120*u, 442*u, cx + 150*u, 460*u);
+
+            // ---- 眼（清瘦少女比例，非幼态大眼） ----
+            for (const side of [-1, 1]) {
+                const ex = cx + side * 105 * u, ey = 530 * u;
+                g.noStroke();
+                g.fill(255, 255, 255);
+                g.ellipse(ex, ey, 92*u, 74*u);
+                g.fill(eyeC);
+                g.ellipse(ex, ey + 4*u, 64*u, 62*u);
+                g.fill(ec[0] * 0.72, ec[1] * 0.72, ec[2] * 0.75);
+                g.ellipse(ex, ey + 12*u, 52*u, 44*u);
+                g.fill(40, 34, 44);
+                g.ellipse(ex, ey + 6*u, 26*u, 26*u);
+                g.fill(255, 255, 255, 235);
+                g.ellipse(ex - 14*u*side, ey - 14*u, 18*u, 18*u);
+                g.ellipse(ex + 10*u*side, ey + 16*u, 8*u, 8*u);
+                // 上睫毛
+                g.noFill();
+                g.stroke(line);
+                g.strokeWeight(9*u);
+                g.bezier(ex - 46*u*side, ey - 26*u, ex - 18*u, ey - 52*u, ex + 26*u, ey - 50*u, ex + 46*u*side, ey - 24*u);
+            }
+
+            // ---- 鼻 / 嘴 / 腮红 ----
+            g.noStroke();
+            g.fill(skinShade);
+            g.ellipse(cx, 600*u, 8*u, 12*u);
+            g.noFill();
+            g.stroke(line);
+            g.strokeWeight(6*u);
+            g.strokeCap(g.ROUND);
+            g.bezier(cx - 26*u, 646*u, cx - 10*u, 662*u, cx + 10*u, 662*u, cx + 26*u, 646*u);
+            g.noStroke();
+            g.fill(248, 168, 158, 105);
+            g.ellipse(cx - 150*u, 606*u, 84*u, 40*u);
+            g.ellipse(cx + 150*u, 606*u, 84*u, 40*u);
+
+            // 光斑与颗粒
+            drawBokeh(g, S, S, 6);
+            if (withBg) drawGrain(g, S, S, params.grain);
+        }
+
+        // ═══════════════════════ 占位图 ═══════════════════════
+        // 肖像占位：温度场 + 人物剪影（3:4）
+        function drawPlaceholderPortrait(g, w, h) {
+            R.seed(params.seed);
+            drawGradient(g, w, h, params.warm, params.cool);
+            const u = w / 1024;
+            const cx = w / 2;
+            g.noStroke();
+            g.fill(255, 253, 250, 88);
+            g.circle(cx, h * 0.42, 300 * u);
+            g.beginShape();
+            g.vertex(cx - 330*u, h);
+            g.bezierVertex(cx - 310*u, h * 0.74, cx - 160*u, h * 0.66, cx, h * 0.66);
+            g.bezierVertex(cx + 160*u, h * 0.66, cx + 310*u, h * 0.74, cx + 330*u, h);
+            g.endShape(g.CLOSE);
+            g.fill(255, 253, 250, 60);
+            for (let i = 0; i < 5; i++) {
+                const off = (i - 2) * 90 * u;
+                g.beginShape();
+                g.vertex(cx + off - 40*u, h * 0.36);
+                g.bezierVertex(cx + off - 60*u, h * 0.5, cx + off - 30*u, h * 0.62, cx + off + R.random(-40, 40)*u, h * 0.74);
+                g.bezierVertex(cx + off + 30*u, h * 0.6, cx + off + 20*u, h * 0.48, cx + off + 40*u, h * 0.38);
+                g.endShape(g.CLOSE);
+            }
+            drawBokeh(g, w, h, 8);
+            drawGrain(g, w, h, params.grain);
+        }
+
+        // 周边占位：温度场 + 圆润抽象形状（1:1）
+        function drawPlaceholderGoods(g, S) {
+            R.seed(params.seed + 3);
+            drawGradient(g, S, S, params.warm, params.cool);
+            g.noStroke();
+            for (let i = 0; i < 4; i++) {
+                const x = S * R.random(0.2, 0.8), y = S * R.random(0.25, 0.75);
+                const r = S * R.random(0.10, 0.2);
+                g.fill(255, 253, 250, R.random(55, 85));
+                g.beginShape();
+                for (let a = 0; a < 360; a += 6) {
+                    const wob = 1 + 0.18 * R.noise(i * 10 + a * 0.02);
+                    g.vertex(x + Math.cos(a * Math.PI / 180) * r * wob, y + Math.sin(a * Math.PI / 180) * r * wob);
+                }
+                g.endShape(g.CLOSE);
+            }
+            drawBokeh(g, S, S, 10);
+            drawGrain(g, S, S, params.grain);
+        }
+
+        // ═══════════════════════ 主画布（全局模式，window 即画布上下文） ═══════════════════════
+        function setup() {
+            const canvas = createCanvas(1024, 1024);
+            canvas.parent('canvas-container');
+            renderMain();
+            document.querySelector('.loading').style.display = 'none';
+        }
+
+        function renderMain() {
+            drawIcon(window, width);
+        }
+
+        function initializeSystem() {
+            renderMain();
+        }
+
+        // ═══════════════════════ 导出 ═══════════════════════
+        function downloadCanvas(cv, filename) {
+            cv.toBlob((blob) => {
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = filename;
+                a.click();
+                URL.revokeObjectURL(a.href);
+            }, 'image/png');
+        }
+
+        function exportPNG(kind) {
+            let pg, name;
+            switch (kind) {
+                case 'icon':
+                    pg = createGraphics(1024, 1024);
+                    drawIcon(pg, 1024);
+                    name = 'icon.png';
+                    break;
+                case 'fg': {
+                    pg = createGraphics(1024, 1024);
+                    R.seed(params.seed);
+                    pg.push();
+                    pg.translate(512, 512);
+                    pg.scale(0.66);
+                    pg.translate(-512, -512);
+                    drawTrails(pg, 1024, Math.round(params.trailCount * 0.3), params.gravity, params.star);
+                    drawBox(pg, 512, 512, 512, params.corner, hexC(pg, '#ffffff', 235), 20);
+                    pg.fill(hexC(pg, params.star, 255));
+                    star5(pg, 512, 512 - 56, 112, -0.15);
+                    pg.fill(255, 255, 255, 180);
+                    star5(pg, 512 - 25, 512 - 56 - 34, 25, 0.4);
+                    pg.pop();
+                    name = 'adaptive-icon-foreground.png';
+                    break;
+                }
+                case 'bg':
+                    pg = createGraphics(1024, 1024);
+                    drawGradient(pg, 1024, 1024, params.warm, params.cool);
+                    drawGrain(pg, 1024, 1024, params.grain);
+                    name = 'adaptive-icon-background.png';
+                    break;
+                case 'mono': {
+                    pg = createGraphics(1024, 1024);
+                    pg.push();
+                    pg.translate(512, 512);
+                    pg.scale(0.62);
+                    pg.translate(-512, -512);
+                    pg.noFill();
+                    pg.stroke(255);
+                    pg.strokeWeight(26);
+                    pg.rect(256, 256, 512, 512, params.corner * 0.24);
+                    pg.fill(255);
+                    star5(pg, 512, 512 - 56, 118, -0.15);
+                    pg.pop();
+                    name = 'adaptive-icon-monochrome.png';
+                    break;
+                }
+                case 'mascot':
+                    pg = createGraphics(1024, 1024);
+                    drawMascot(pg, 1024, true);
+                    name = 'mascot.png';
+                    break;
+                case 'phPortrait':
+                    pg = createGraphics(1024, 1365);
+                    drawPlaceholderPortrait(pg, 1024, 1365);
+                    name = 'placeholder-portrait.png';
+                    break;
+                case 'phGoods':
+                    pg = createGraphics(1024, 1024);
+                    drawPlaceholderGoods(pg, 1024);
+                    name = 'placeholder-goods.png';
+                    break;
+            }
+            if (pg) downloadCanvas(pg.elt, name);
+        }
+
+        // ═══════════════════════ 控件 ═══════════════════════
+        function updateParam(name, value) {
+            if (['trailCount', 'grain', 'corner'].includes(name)) {
+                params[name] = parseInt(value);
+            } else {
+                params[name] = parseFloat(value);
+            }
+            document.getElementById(name + '-value').textContent = value;
+            renderMain();
+        }
+
+        function updateColor(id, value) {
+            params[id] = value;
+            document.getElementById(id + '-value').textContent = value;
+            renderMain();
+        }
+
+        function resetParameters() {
+            params = {...defaultParams};
+            const fields = ['trailCount', 'gravity', 'grain', 'corner'];
+            for (const f of fields) {
+                document.getElementById(f).value = params[f];
+                document.getElementById(f + '-value').textContent = params[f];
+            }
+            const colors = ['warm', 'cool', 'star', 'hair', 'eye'];
+            for (const c of colors) {
+                document.getElementById(c).value = params[c];
+                document.getElementById(c + '-value').textContent = params[c];
+            }
+            updateSeedDisplay();
+            renderMain();
+        }
+
+        // ═══════════════════════ Seed（固定保留） ═══════════════════════
+        function updateSeedDisplay() {
+            document.getElementById('seed-input').value = params.seed;
+        }
+        function updateSeed() {
+            let input = document.getElementById('seed-input');
+            let newSeed = parseInt(input.value);
+            if (newSeed && newSeed > 0) {
+                params.seed = newSeed;
+                renderMain();
+            } else {
+                updateSeedDisplay();
+            }
+        }
+        function previousSeed() {
+            params.seed = Math.max(1, params.seed - 1);
+            updateSeedDisplay();
+            renderMain();
+        }
+        function nextSeed() {
+            params.seed = params.seed + 1;
+            updateSeedDisplay();
+            renderMain();
+        }
+        function randomSeedAndUpdate() {
+            params.seed = Math.floor(Math.random() * 999999) + 1;
+            updateSeedDisplay();
+            renderMain();
+        }
+
+        window.addEventListener('load', function() {
+            updateSeedDisplay();
+        });
+    </script>
+</body>
+</html>
