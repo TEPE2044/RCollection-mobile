@@ -1,3 +1,4 @@
+import { uploadBytes } from './storage';
 import { supabase, run } from '../supabase';
 
 /** 周边卡片展示所需字段（展示为主：不拉 detail/memo 等管理字段） */
@@ -157,7 +158,6 @@ export async function setGoodsQty(id: number, qty: number): Promise<void> {
 
 /** 轻管理：补图。上传图片文件并追加为 sort 最大的一张 */
 export async function addGoodsPic(gid: number, data: Uint8Array, ext: string): Promise<string> {
-  const { uploadBytes } = await import('../api/storage');
   const path = await uploadBytes(data, ext);
   const existing = await run(supabase.from('goods_pic').select('sort').eq('gid', gid));
   const rows = existing as unknown as Array<{ sort: number }>;
