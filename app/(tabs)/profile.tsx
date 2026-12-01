@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { User } from '@supabase/supabase-js';
 
 import { ThemedText } from '@/components/themed-text';
@@ -12,6 +13,8 @@ import { supabase, toApiError } from '@/lib/supabase';
 export default function ProfileScreen() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
+  // 顶部避让状态栏（Tab 头部已隐藏，内容须从安全区下方开始）
+  const insets = useSafeAreaInsets();
 
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -49,7 +52,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <ThemedView style={styles.container}>
+    <ThemedView style={[styles.container, { paddingTop: insets.top + 16 }]}>
       <View style={styles.card}>
         <ThemedText type="defaultSemiBold">登录账号</ThemedText>
         <ThemedText>{user?.email ?? '未知账号'}</ThemedText>
