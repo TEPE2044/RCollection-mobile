@@ -173,6 +173,7 @@ export default function GoodsScreen() {
         })}
       </ScrollView>
       <FlatList
+        style={styles.flex}
         data={cards}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}

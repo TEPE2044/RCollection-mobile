@@ -159,6 +159,7 @@ export default function CharactersScreen() {
         </ScrollView>
       )}
       <FlatList
+        style={styles.flex}
         data={items}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
