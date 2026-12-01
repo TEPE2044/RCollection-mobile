@@ -90,6 +90,18 @@ describe('listCharacters', () => {
     expect(mod.supabase.from().order).toHaveBeenCalledWith('name');
   });
 
+  it('按作品过滤时必须用 !inner 嵌入，否则父行不会被过滤（选了没反应的回归）', async () => {
+    state.queue = [{ data: [], error: null }];
+    await listCharacters('', 5);
+    expect(mod.supabase.from().select).toHaveBeenCalledWith(expect.stringContaining('character_project!inner'));
+  });
+
+  it('未按作品过滤时不使用 !inner（避免误排无关联人物）', async () => {
+    state.queue = [{ data: [], error: null }];
+    await listCharacters();
+    expect(mod.supabase.from().select).not.toHaveBeenCalledWith(expect.stringContaining('!inner'));
+  });
+
   it('不传 projectId 时不加嵌套过滤', async () => {
     state.queue = [{ data: [], error: null }];
     await listCharacters();
