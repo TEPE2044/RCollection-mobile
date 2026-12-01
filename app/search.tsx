@@ -7,13 +7,11 @@ import {
   FlatList,
   Pressable,
   ScrollView,
-  StyleSheet,
+  Text,
   TextInput,
   View,
 } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { listCharacters, type CharacterListItem } from '@/lib/api/character';
@@ -102,18 +100,18 @@ export default function SearchScreen() {
   const hasResults = goods.length > 0 || characters.length > 0 || projects.length > 0;
 
   return (
-    <ThemedView style={styles.flex}>
+    <View className="flex-1 bg-mist dark:bg-night">
       <Stack.Screen options={{ headerShown: false }} />
       {/* 顶部搜索条：返回 + 输入框 + 清空 */}
-      <View style={styles.topBar}>
+      <View className="flex-row items-center gap-1.5 px-2 pt-12 pb-2.5">
         <Pressable hitSlop={10} onPress={() => router.back()}>
           <Ionicons name="chevron-back" size={24} color={palette.text} />
         </Pressable>
-        <View style={[styles.inputWrap, { backgroundColor: '#00000010' }]}>
+        <View className="flex-1 flex-row items-center gap-2 px-3 py-2.5 rounded-[20px] bg-[#00000010]">
           <Ionicons name="search-outline" size={15} color={palette.icon} />
           <TextInput
             ref={inputRef}
-            style={[styles.input, { color: palette.text }]}
+            className="flex-1 text-[15px] py-0 text-ink dark:text-snow"
             placeholder="搜索周边 / 人物 / 作品"
             placeholderTextColor={palette.icon}
             value={keyword}
@@ -130,49 +128,60 @@ export default function SearchScreen() {
       </View>
 
       {loading ? (
-        <ThemedView style={styles.center}>
+        <View className="flex-1 items-center justify-center p-6 bg-mist dark:bg-night">
           <ActivityIndicator size="large" color={palette.tint} />
-        </ThemedView>
+        </View>
       ) : error.length > 0 ? (
-        <ThemedView style={styles.center}>
-          <ThemedText style={styles.errorText}>{error}</ThemedText>
-        </ThemedView>
+        <View className="flex-1 items-center justify-center p-6 bg-mist dark:bg-night">
+          <Text className="text-base leading-6 text-danger text-center">{error}</Text>
+        </View>
       ) : !query ? (
-        <ThemedView style={styles.center}>
-          <ThemedText style={styles.hintText}>输入关键词，同时搜索周边、人物与作品</ThemedText>
-        </ThemedView>
+        <View className="flex-1 items-center justify-center p-6 bg-mist dark:bg-night">
+          <Text className="text-base leading-6 opacity-50 text-center text-ink dark:text-snow">
+            输入关键词，同时搜索周边、人物与作品
+          </Text>
+        </View>
       ) : !hasResults ? (
-        <ThemedView style={styles.center}>
-          <ThemedText style={styles.hintText}>没有匹配的结果</ThemedText>
-        </ThemedView>
+        <View className="flex-1 items-center justify-center p-6 bg-mist dark:bg-night">
+          <Text className="text-base leading-6 opacity-50 text-center text-ink dark:text-snow">
+            没有匹配的结果
+          </Text>
+        </View>
       ) : (
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerClassName="p-2.5 gap-5"
           onLayout={(e) => setListW(e.nativeEvent.layout.width)}>
           {goods.length > 0 && (
-            <View style={styles.section}>
-              <ThemedText style={styles.sectionTitle}>周边 · {goods.length} 件</ThemedText>
+            <View className="gap-2">
+              <Text className="text-[15px] leading-6 font-semibold opacity-75 text-ink dark:text-snow">
+                周边 · {goods.length} 件
+              </Text>
               <FlatList
                 data={goods}
                 keyExtractor={(item) => `g-${item.id}`}
                 numColumns={2}
-                columnWrapperStyle={styles.column}
+                columnWrapperClassName="gap-2.5"
                 scrollEnabled={false}
                 renderItem={({ item }) => {
                   const cover = item.coverPath ? coverUrls[item.coverPath] : undefined;
                   return (
                     <Pressable
-                      style={[styles.goodsCell, cellWidth ? { width: cellWidth } : null]}
+                      className="overflow-hidden"
+                      style={cellWidth ? { width: cellWidth } : null}
                       onPress={() => router.push(`/goods/${item.id}`)}>
                       <Image
                         source={cover ? { uri: cover } : require('@/assets/images/placeholder-goods.jpg')}
-                        style={styles.goodsCover}
+                        style={{ width: '100%', aspectRatio: 1, borderRadius: 10 }}
                         contentFit="cover"
                       />
-                      <ThemedText numberOfLines={1} style={styles.goodsName}>
+                      <Text
+                        numberOfLines={1}
+                        className="text-sm leading-5 font-semibold mt-1.5 text-ink dark:text-snow">
                         {item.name}
-                      </ThemedText>
-                      <ThemedText style={styles.goodsCode}>{item.code}</ThemedText>
+                      </Text>
+                      <Text className="text-xs leading-[17px] opacity-55 text-ink dark:text-snow">
+                        {item.code}
+                      </Text>
                     </Pressable>
                   );
                 }}
@@ -181,28 +190,33 @@ export default function SearchScreen() {
           )}
 
           {characters.length > 0 && (
-            <View style={styles.section}>
-              <ThemedText style={styles.sectionTitle}>人物 · {characters.length} 位</ThemedText>
+            <View className="gap-2">
+              <Text className="text-[15px] leading-6 font-semibold opacity-75 text-ink dark:text-snow">
+                人物 · {characters.length} 位
+              </Text>
               <FlatList
                 data={characters}
                 keyExtractor={(item) => `c-${item.id}`}
                 numColumns={2}
-                columnWrapperStyle={styles.column}
+                columnWrapperClassName="gap-2.5"
                 scrollEnabled={false}
                 renderItem={({ item }) => {
                   const avatar = item.avatar ? avatarUrls[item.avatar] : undefined;
                   return (
                     <Pressable
-                      style={[styles.portraitCell, cellWidth ? { width: cellWidth } : null]}
+                      className="overflow-hidden"
+                      style={cellWidth ? { width: cellWidth } : null}
                       onPress={() => router.push(`/c/${item.id}`)}>
                       <Image
                         source={avatar ? { uri: avatar } : require('@/assets/images/placeholder-portrait.jpg')}
-                        style={styles.portraitCover}
+                        style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 12 }}
                         contentFit="cover"
                       />
-                      <ThemedText numberOfLines={1} style={styles.goodsName}>
+                      <Text
+                        numberOfLines={1}
+                        className="text-sm leading-5 font-semibold mt-1.5 text-ink dark:text-snow">
                         {item.name}
-                      </ThemedText>
+                      </Text>
                     </Pressable>
                   );
                 }}
@@ -211,28 +225,33 @@ export default function SearchScreen() {
           )}
 
           {projects.length > 0 && (
-            <View style={styles.section}>
-              <ThemedText style={styles.sectionTitle}>作品 · {projects.length} 部</ThemedText>
+            <View className="gap-2">
+              <Text className="text-[15px] leading-6 font-semibold opacity-75 text-ink dark:text-snow">
+                作品 · {projects.length} 部
+              </Text>
               <FlatList
                 data={projects}
                 keyExtractor={(item) => `p-${item.id}`}
                 numColumns={2}
-                columnWrapperStyle={styles.column}
+                columnWrapperClassName="gap-2.5"
                 scrollEnabled={false}
                 renderItem={({ item }) => {
                   const avatar = item.avatar ? avatarUrls[item.avatar] : undefined;
                   return (
                     <Pressable
-                      style={[styles.portraitCell, cellWidth ? { width: cellWidth } : null]}
+                      className="overflow-hidden"
+                      style={cellWidth ? { width: cellWidth } : null}
                       onPress={() => router.push(`/p/${item.id}`)}>
                       <Image
                         source={avatar ? { uri: avatar } : require('@/assets/images/placeholder-portrait.jpg')}
-                        style={styles.portraitCover}
+                        style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 12 }}
                         contentFit="cover"
                       />
-                      <ThemedText numberOfLines={1} style={styles.goodsName}>
+                      <Text
+                        numberOfLines={1}
+                        className="text-sm leading-5 font-semibold mt-1.5 text-ink dark:text-snow">
                         {item.name}
-                      </ThemedText>
+                      </Text>
                     </Pressable>
                   );
                 }}
@@ -241,91 +260,6 @@ export default function SearchScreen() {
           )}
         </ScrollView>
       )}
-    </ThemedView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingTop: 48,
-    paddingBottom: 10,
-  },
-  inputWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 20,
-  },
-  input: {
-    flex: 1,
-    fontSize: 15,
-    paddingVertical: 0,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  hintText: {
-    opacity: 0.5,
-    textAlign: 'center',
-  },
-  errorText: {
-    color: '#d9534f',
-    textAlign: 'center',
-  },
-  content: {
-    padding: 10,
-    gap: 20,
-  },
-  section: {
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    opacity: 0.75,
-  },
-  column: {
-    gap: 10,
-  },
-  goodsCell: {
-    // 不再用 flex:1：宽度由实测值精确给出，末行单元素保持正常格宽
-    overflow: 'hidden',
-  },
-  goodsCover: {
-    width: '100%',
-    aspectRatio: 1,
-    borderRadius: 10,
-  },
-  goodsName: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '600',
-    marginTop: 6,
-  },
-  goodsCode: {
-    fontSize: 12,
-    lineHeight: 17,
-    opacity: 0.55,
-  },
-  portraitCell: {
-    overflow: 'hidden',
-  },
-  portraitCover: {
-    width: '100%',
-    aspectRatio: 3 / 4,
-    borderRadius: 12,
-  },
-});

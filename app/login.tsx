@@ -6,13 +6,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { supabase, toApiError } from '@/lib/supabase';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
@@ -59,7 +57,7 @@ export default function LoginScreen() {
 
   if (checking) {
     return (
-      <View style={[styles.container, styles.center, { backgroundColor: palette.background }]}>
+      <View className="flex-1 items-center justify-center bg-mist dark:bg-night">
         <ActivityIndicator size="large" color={palette.tint} />
       </View>
     );
@@ -69,17 +67,17 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: palette.background }]}
+      className="flex-1 bg-mist dark:bg-night"
       behavior={Platform.OS === 'android' ? undefined : 'padding'}>
-      <View style={styles.form}>
-        <View style={styles.logoRow}>
+      <View className="flex-1 justify-center px-8 gap-3">
+        <View className="flex-row items-center gap-3">
           <Ionicons name="cube-outline" size={40} color={palette.tint} />
-          <ThemedText type="title">RCollection</ThemedText>
+          <Text className="text-[32px] font-bold leading-8 text-ink dark:text-snow">RCollection</Text>
         </View>
-        <ThemedText style={styles.subtitle}>周边收藏管理</ThemedText>
+        <Text className="text-base leading-6 mb-6 text-ink dark:text-snow">周边收藏管理</Text>
 
         <TextInput
-          style={[styles.input, { borderColor: palette.icon, color: palette.text }]}
+          className="rounded-lg border border-muted dark:border-muteddark px-3.5 py-2.5 text-base text-ink dark:text-snow"
           placeholder="邮箱"
           placeholderTextColor={palette.icon}
           keyboardType="email-address"
@@ -89,7 +87,7 @@ export default function LoginScreen() {
           onChangeText={setEmail}
         />
         <TextInput
-          style={[styles.input, { borderColor: palette.icon, color: palette.text }]}
+          className="rounded-lg border border-muted dark:border-muteddark px-3.5 py-2.5 text-base text-ink dark:text-snow"
           placeholder="密码"
           placeholderTextColor={palette.icon}
           secureTextEntry
@@ -98,70 +96,21 @@ export default function LoginScreen() {
           onChangeText={setPassword}
         />
 
-        {error.length > 0 && <Text style={styles.errorText}>{error}</Text>}
+        {error.length > 0 && <Text className="text-danger text-sm leading-5">{error}</Text>}
 
         <Pressable
-          style={[styles.button, { backgroundColor: palette.tint }, !canSubmit && styles.buttonDisabled]}
+          className={`rounded-lg py-3.5 items-center justify-center mt-2 bg-grape dark:bg-grapedark${
+            !canSubmit ? ' opacity-50' : ''
+          }`}
           disabled={!canSubmit}
           onPress={handleLogin}>
           {submitting ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.buttonText}>登录</Text>
+            <Text className="text-white text-base font-semibold">登录</Text>
           )}
         </Pressable>
       </View>
     </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  center: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  form: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-    gap: 12,
-  },
-  logoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  subtitle: {
-    marginBottom: 24,
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 16,
-  },
-  errorText: {
-    color: '#d9534f',
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  button: {
-    borderRadius: 8,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-});

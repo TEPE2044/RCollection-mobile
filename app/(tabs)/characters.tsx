@@ -7,15 +7,12 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
 
 import { PLACEHOLDER_PORTRAIT } from '@/components/placeholders';
 import { TopSearchBar } from '@/components/TopSearchBar';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { listCharacters, type CharacterListItem } from '@/lib/api/character';
@@ -25,7 +22,6 @@ import { toApiError } from '@/lib/supabase';
 
 export default function CharactersScreen() {
   const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
   const palette = Colors[colorScheme ?? 'light'];
 
   const [items, setItems] = useState<CharacterListItem[]>([]);
@@ -73,30 +69,28 @@ export default function CharactersScreen() {
 
   // 2 列网格：按实测宽度精确切分，末行单元素不拉伸占满
   const cellWidth = gridW > 0 ? (gridW - 20 - 10) / 2 : undefined;
-  // 设计稿配色：白卡片（dark 深紫黑）、筛选 chip 浅紫底、件数徽标浅紫底
-  const cardBg = isDark ? '#1E1B2E' : '#FFFFFF';
-  const chipBg = isDark ? '#1E1B2E' : '#F0EDFA';
-  const badgeBg = isDark ? '#2A2540' : '#F0EDFA';
 
   const renderItem = ({ item }: { item: CharacterListItem }) => {
     const avatar = item.avatar ? avatarUrls[item.avatar] : undefined;
     return (
       <Pressable
-        style={[styles.cell, cellWidth ? { width: cellWidth } : null]}
+        style={cellWidth ? { width: cellWidth } : null}
         onPress={() => router.push(`/c/${item.id}`)}>
-        <View style={[styles.card, { backgroundColor: cardBg }]}>
+        <View className="rounded-2xl overflow-hidden bg-white dark:bg-panel">
           <Image
             source={avatar ? { uri: avatar } : PLACEHOLDER_PORTRAIT}
-            style={styles.portrait}
+            style={{ width: '100%', aspectRatio: 3 / 4 }}
             contentFit="cover"
           />
-          <View style={styles.cardInfo}>
-            <ThemedText numberOfLines={1} style={styles.name}>
+          <View className="p-2.5 gap-1.5">
+            <Text numberOfLines={1} className="text-sm leading-5 font-bold text-ink dark:text-snow">
               {item.name}
-            </ThemedText>
+            </Text>
             {/* 件数徽标：浅紫底 + 紫字 */}
-            <View style={[styles.countBadge, { backgroundColor: badgeBg }]}>
-              <Text style={[styles.countBadgeText, { color: palette.tint }]}>{item.goodsCount} 件周边</Text>
+            <View className="self-start rounded-full px-2 py-[3px] bg-lilac dark:bg-panelhi">
+              <Text className="text-[11px] leading-[15px] font-semibold text-grape dark:text-grapedark">
+                {item.goodsCount} 件周边
+              </Text>
             </View>
           </View>
         </View>
@@ -106,42 +100,46 @@ export default function CharactersScreen() {
 
   if (loading) {
     return (
-      <ThemedView style={styles.center}>
+      <View className="flex-1 items-center justify-center gap-[14px] p-4 bg-mist dark:bg-night">
         <ActivityIndicator size="large" color={palette.tint} />
-      </ThemedView>
+      </View>
     );
   }
 
   if (error.length > 0 && items.length === 0) {
     return (
-      <ThemedView style={styles.center}>
-        <ThemedText style={styles.errorText}>{error}</ThemedText>
-        <Pressable style={[styles.retryButton, { backgroundColor: palette.tint }]} onPress={load}>
-          <Text style={styles.retryText}>重试</Text>
+      <View className="flex-1 items-center justify-center gap-[14px] p-4 bg-mist dark:bg-night">
+        <Text className="text-base leading-6 text-danger text-center">{error}</Text>
+        <Pressable className="rounded-lg px-6 py-2.5 bg-grape dark:bg-grapedark" onPress={load}>
+          <Text className="text-white font-semibold">重试</Text>
         </Pressable>
-      </ThemedView>
+      </View>
     );
   }
 
   return (
-    <ThemedView style={styles.flex}>
+    <View className="flex-1 bg-mist dark:bg-night">
       <TopSearchBar />
       {/* 作品筛选 chips：单行横滑展示局部（作品多时不撑爆版面），选项拉取失败时不渲染；
           点击已选中的 chip 可取消筛选，全部作品 chip 等价于清空筛选 */}
+      {/* 横向滚动条必须自我收缩（grow-0）：默认会拉伸占满父容器剩余高度，chips 被拉成竖长条 */}
+      {/* 注意：contentContainer 不能加 items-start——会让横滑容器纵向按内容收缩、
+          裁掉 chip 胶囊下缘，视觉上文字贴死下方列表（纵向拉伸由 grow-0 兜住） */}
       {optionsReady && projectOptions.length > 0 && (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={styles.chipsScroll}
-          contentContainerStyle={styles.chipsRow}>
+          className="grow-0"
+          contentContainerClassName="px-3 pt-0.5 pb-2.5 gap-2">
           <Pressable
-            style={[styles.chip, { backgroundColor: selectedProject === undefined ? palette.tint : chipBg }]}
+            className={`rounded-full px-3.5 py-1.5 ${
+              selectedProject === undefined ? 'bg-grape dark:bg-grapedark' : 'bg-lilac dark:bg-panel'
+            }`}
             onPress={() => setSelectedProject(undefined)}>
             <Text
-              style={[
-                styles.chipText,
-                { color: selectedProject === undefined ? '#FFFFFF' : palette.text },
-              ]}>
+              className={`text-[13px] leading-[18px] font-medium ${
+                selectedProject === undefined ? 'text-white' : 'text-ink dark:text-snow'
+              }`}>
               全部作品
             </Text>
           </Pressable>
@@ -150,22 +148,29 @@ export default function CharactersScreen() {
             return (
               <Pressable
                 key={p.id}
-                style={[styles.chip, { backgroundColor: selected ? palette.tint : chipBg }]}
+                className={`rounded-full px-3.5 py-1.5 ${
+                  selected ? 'bg-grape dark:bg-grapedark' : 'bg-lilac dark:bg-panel'
+                }`}
                 onPress={() => setSelectedProject((prev) => (prev === p.id ? undefined : p.id))}>
-                <Text style={[styles.chipText, { color: selected ? '#FFFFFF' : palette.text }]}>{p.name}</Text>
+                <Text
+                  className={`text-[13px] leading-[18px] font-medium ${
+                    selected ? 'text-white' : 'text-ink dark:text-snow'
+                  }`}>
+                  {p.name}
+                </Text>
               </Pressable>
             );
           })}
         </ScrollView>
       )}
       <FlatList
-        style={styles.flex}
+        className="flex-1"
         data={items}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
         numColumns={2}
-        columnWrapperStyle={styles.column}
-        contentContainerStyle={styles.listContent}
+        columnWrapperClassName="gap-2.5"
+        contentContainerClassName="p-2.5 pt-1.5 gap-2.5"
         onLayout={(e) => setGridW(e.nativeEvent.layout.width)}
         refreshControl={
           <RefreshControl
@@ -176,98 +181,11 @@ export default function CharactersScreen() {
           />
         }
         ListEmptyComponent={
-          <ThemedView style={styles.center}>
-            <ThemedText>没有匹配的人物</ThemedText>
-          </ThemedView>
+          <View className="flex-1 items-center justify-center gap-[14px] p-4 bg-mist dark:bg-night">
+            <Text className="text-base leading-6 text-ink dark:text-snow">没有匹配的人物</Text>
+          </View>
         }
       />
-    </ThemedView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 14,
-    padding: 16,
-  },
-  chipsScroll: {
-    // 单行横滑：自我收缩避免占满剩余高度
-    flexGrow: 0,
-  },
-  chipsRow: {
-    // 注意：这里不能加 alignItems: 'flex-start'——会让横滑容器纵向按内容收缩、
-    // 裁掉 chip 胶囊下缘，视觉上文字贴死下方列表（纵向拉伸由 flexGrow: 0 兜住）
-    paddingHorizontal: 12,
-    paddingTop: 2,
-    paddingBottom: 10,
-    gap: 8,
-  },
-  chip: {
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-  },
-  chipText: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '500',
-  },
-  listContent: {
-    padding: 10,
-    paddingTop: 6,
-    gap: 10,
-  },
-  column: {
-    gap: 10,
-  },
-  cell: {
-    // 宽度由 onLayout 实测后精确指定，避免末行单元素被拉伸
-  },
-  card: {
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  portrait: {
-    width: '100%',
-    aspectRatio: 3 / 4,
-  },
-  cardInfo: {
-    padding: 10,
-    gap: 6,
-  },
-  name: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '700',
-  },
-  countBadge: {
-    alignSelf: 'flex-start',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  countBadgeText: {
-    fontSize: 11,
-    lineHeight: 15,
-    fontWeight: '600',
-  },
-  errorText: {
-    color: '#d9534f',
-    textAlign: 'center',
-  },
-  retryButton: {
-    borderRadius: 8,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-  },
-  retryText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-});

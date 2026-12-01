@@ -6,7 +6,6 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
-  StyleSheet,
   Switch,
   Text,
   View,
@@ -16,8 +15,6 @@ import { Image } from 'expo-image';
 import * as FileSystem from 'expo-file-system';
 
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import {
@@ -151,42 +148,42 @@ export default function GoodsDetailScreen() {
 
   if (loading) {
     return (
-      <ThemedView style={styles.center}>
+      <View className="flex-1 items-center justify-center gap-3 p-4 bg-mist dark:bg-night">
         <ActivityIndicator size="large" color={palette.tint} />
-      </ThemedView>
+      </View>
     );
   }
 
   if (error.length > 0 && !detail) {
     return (
-      <ThemedView style={styles.center}>
-        <ThemedText style={styles.errorText}>{error}</ThemedText>
+      <View className="flex-1 items-center justify-center gap-3 p-4 bg-mist dark:bg-night">
+        <Text className="text-danger text-sm leading-5">{error}</Text>
         <Pressable
-          style={[styles.retryButton, { backgroundColor: palette.tint }]}
+          className="rounded-lg px-6 py-2.5 bg-grape dark:bg-grapedark"
           onPress={() => {
             setLoading(true);
             load();
           }}>
-          <Text style={styles.retryText}>重试</Text>
+          <Text className="text-white font-semibold">重试</Text>
         </Pressable>
-      </ThemedView>
+      </View>
     );
   }
 
   if (!detail) {
     return (
-      <ThemedView style={styles.center}>
-        <ThemedText>周边不存在或已被删除</ThemedText>
-      </ThemedView>
+      <View className="flex-1 items-center justify-center gap-3 p-4 bg-mist dark:bg-night">
+        <Text className="text-base leading-6 text-ink dark:text-snow">周边不存在或已被删除</Text>
+      </View>
     );
   }
 
   return (
-    <ThemedView style={styles.flex}>
+    <View className="flex-1 bg-mist dark:bg-night">
       <Stack.Screen options={{ title: detail.code, headerTransparent: true }} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerClassName="gap-3">
         {/* 图片画廊：横滑翻页 + 页码点 */}
-        <View style={styles.gallery}>
+        <View className="relative">
           <ScrollView
             horizontal
             pagingEnabled
@@ -199,46 +196,47 @@ export default function GoodsDetailScreen() {
                 <Image
                   key={p.pic}
                   source={{ uri: picUrls[p.pic] }}
-                  style={[styles.galleryImage, { width }]}
+                  style={{ aspectRatio: 1, width }}
                   contentFit="cover"
                 />
               ))
             ) : (
-              <Image source={PLACEHOLDER_GOODS} style={[styles.galleryImage, { width }]} contentFit="cover" />
+              <Image source={PLACEHOLDER_GOODS} style={{ aspectRatio: 1, width }} contentFit="cover" />
             )}
           </ScrollView>
           {detail.pics.length > 1 && (
-            <View style={styles.dots}>
+            <View className="absolute bottom-2.5 left-0 right-0 flex-row justify-center gap-[5px]">
               {detail.pics.map((p, i) => (
                 <View
                   key={p.pic}
-                  style={[styles.dot, i === page ? styles.dotActive : null]}
+                  className={`h-1.5 w-1.5 rounded-[3px] ${i === page ? 'bg-white' : 'bg-[#ffffff66]'}`}
                 />
               ))}
             </View>
           )}
         </View>
 
-        <View style={styles.body}>
-          <ThemedText type="title">{detail.name}</ThemedText>
-          <ThemedText style={styles.code}>{detail.code}</ThemedText>
+        <View className="p-3 gap-2">
+          <Text className="text-[32px] font-bold leading-8 text-ink dark:text-snow">{detail.name}</Text>
+          <Text className="text-[13px] leading-[19px] opacity-60 text-ink dark:text-snow">{detail.code}</Text>
           {detail.tagNames.length > 0 && (
-            <View style={styles.tagRow}>
+            <View className="flex-row flex-wrap gap-1.5">
               {detail.tagNames.map((name) => (
-                <View key={name} style={[styles.tag, { borderColor: palette.tint }]}>
-                  <ThemedText style={styles.tagText}>{name}</ThemedText>
+                <View key={name} className="rounded-md border-hairline border-grape dark:border-grapedark px-2 py-[3px]">
+                  <Text className="text-xs leading-[17px] text-ink dark:text-snow">{name}</Text>
                 </View>
               ))}
             </View>
           )}
-          {detail.memo ? <ThemedText style={styles.memo}>{detail.memo}</ThemedText> : null}
+          {detail.memo ? <Text className="text-sm leading-[21px] text-ink dark:text-snow">{detail.memo}</Text> : null}
 
           {/* 轻管理区：拥有状态 / 数量 / 补图 */}
-          <View style={[styles.manageCard, { borderColor: '#8884' }]}>
-            <View style={styles.manageRow}>
-              <ThemedText>拥有状态</ThemedText>
-              <View style={styles.haveRow}>
-                <Text style={[styles.haveLabel, { color: detail.have ? OWNED_COLOR : '#7a7a7a' }]}>
+          <View className="rounded-[10px] border-hairline border-[#8884] mt-2 px-3.5">
+            <View className="flex-row items-center justify-between py-3 gap-3">
+              <Text className="text-base leading-6 text-ink dark:text-snow">拥有状态</Text>
+              <View className="flex-row items-center gap-2.5">
+                <Text
+                  className={`text-sm font-semibold ${detail.have ? 'text-own' : 'text-[#7a7a7a]'}`}>
                   {detail.have ? '已拥有' : '未拥有'}
                 </Text>
                 <Switch
@@ -249,197 +247,60 @@ export default function GoodsDetailScreen() {
                 />
               </View>
             </View>
-            <View style={[styles.manageRow, styles.manageRowBorder, { borderColor: '#8884' }]}>
-              <ThemedText>数量</ThemedText>
-              <View style={styles.stepper}>
+            <View className="flex-row items-center justify-between py-3 gap-3 border-t-hairline border-[#8884]">
+              <Text className="text-base leading-6 text-ink dark:text-snow">数量</Text>
+              <View className="flex-row items-center gap-3.5">
                 <Pressable
-                  style={[styles.stepButton, { backgroundColor: palette.tint }, (!detail.have || qtyLock) && styles.stepDisabled]}
+                  className={`w-[34px] h-[34px] rounded-lg items-center justify-center bg-grape dark:bg-grapedark${
+                    !detail.have || qtyLock ? ' opacity-50' : ''
+                  }`}
                   disabled={!detail.have || qtyLock}
                   onPress={() => handleQtyChange(-1)}>
-                  <Text style={styles.stepText}>−</Text>
+                  <Text className="text-white text-lg font-semibold">−</Text>
                 </Pressable>
-                <ThemedText style={styles.qtyText}>{detail.qty}</ThemedText>
+                <Text className="text-[17px] leading-6 font-semibold min-w-[28px] text-center text-ink dark:text-snow">
+                  {detail.qty}
+                </Text>
                 <Pressable
-                  style={[styles.stepButton, { backgroundColor: palette.tint }, (!detail.have || qtyLock) && styles.stepDisabled]}
+                  className={`w-[34px] h-[34px] rounded-lg items-center justify-center bg-grape dark:bg-grapedark${
+                    !detail.have || qtyLock ? ' opacity-50' : ''
+                  }`}
                   disabled={!detail.have || qtyLock}
                   onPress={() => handleQtyChange(1)}>
-                  <Text style={styles.stepText}>＋</Text>
+                  <Text className="text-white text-lg font-semibold">＋</Text>
                 </Pressable>
               </View>
             </View>
-            <View style={[styles.manageRow, styles.manageRowBorder, { borderColor: '#8884' }]}>
-              <ThemedText>补充图片</ThemedText>
-              <View style={styles.uploadRow}>
+            <View className="flex-row items-center justify-between py-3 gap-3 border-t-hairline border-[#8884]">
+              <Text className="text-base leading-6 text-ink dark:text-snow">补充图片</Text>
+              <View className="flex-row gap-2">
                 <Pressable
-                  style={[styles.uploadButton, { backgroundColor: palette.tint }, uploading && styles.stepDisabled]}
+                  className={`rounded-lg px-4 py-[9px] bg-grape dark:bg-grapedark${
+                    uploading ? ' opacity-50' : ''
+                  }`}
                   disabled={uploading}
                   onPress={handlePickImage}>
                   {uploading ? (
                     <ActivityIndicator color="#fff" size="small" />
                   ) : (
-                    <Text style={styles.uploadText}>从相册选取</Text>
+                    <Text className="text-white text-sm font-semibold">从相册选取</Text>
                   )}
                 </Pressable>
                 <Pressable
-                  style={[styles.uploadButton, { backgroundColor: palette.tint }, uploading && styles.stepDisabled]}
+                  className={`rounded-lg px-4 py-[9px] bg-grape dark:bg-grapedark${
+                    uploading ? ' opacity-50' : ''
+                  }`}
                   disabled={uploading}
                   onPress={handleTakePhoto}>
-                  <Text style={styles.uploadText}>拍照上传</Text>
+                  <Text className="text-white text-sm font-semibold">拍照上传</Text>
                 </Pressable>
               </View>
             </View>
           </View>
 
-          {error.length > 0 && <ThemedText style={styles.errorText}>{error}</ThemedText>}
+          {error.length > 0 && <Text className="text-danger text-sm leading-5">{error}</Text>}
         </View>
       </ScrollView>
-    </ThemedView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    padding: 16,
-  },
-  content: {
-    gap: 12,
-  },
-  gallery: {
-    position: 'relative',
-  },
-  galleryImage: {
-    aspectRatio: 1,
-  },
-  dots: {
-    position: 'absolute',
-    bottom: 10,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 5,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#ffffff66',
-  },
-  dotActive: {
-    backgroundColor: '#fff',
-  },
-  body: {
-    padding: 12,
-    gap: 8,
-  },
-  code: {
-    fontSize: 13,
-    lineHeight: 19,
-    opacity: 0.6,
-  },
-  tagRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  tag: {
-    borderRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  tagText: {
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  memo: {
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  manageCard: {
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginTop: 8,
-    paddingHorizontal: 14,
-  },
-  manageRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    gap: 12,
-  },
-  manageRowBorder: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  haveRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  haveLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  stepButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepDisabled: {
-    opacity: 0.5,
-  },
-  stepText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  qtyText: {
-    fontSize: 17,
-    fontWeight: '600',
-    minWidth: 28,
-    textAlign: 'center',
-  },
-  uploadRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  uploadButton: {
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-  },
-  uploadText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  errorText: {
-    color: '#d9534f',
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  retryButton: {
-    borderRadius: 8,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-  },
-  retryText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-});

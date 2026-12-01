@@ -1,9 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { GoodsGrid } from '@/components/GoodsGrid';
 import { HeroHeader } from '@/components/HeroHeader';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -51,40 +49,40 @@ export default function ProjectDetailScreen() {
 
   if (loading) {
     return (
-      <ThemedView style={styles.center}>
+      <View className="flex-1 items-center justify-center gap-3 p-4 bg-mist dark:bg-night">
         <ActivityIndicator size="large" color={palette.tint} />
-      </ThemedView>
+      </View>
     );
   }
 
   if (error.length > 0) {
     return (
-      <ThemedView style={styles.center}>
-        <ThemedText style={styles.errorText}>{error}</ThemedText>
+      <View className="flex-1 items-center justify-center gap-3 p-4 bg-mist dark:bg-night">
+        <Text className="text-base leading-6 text-danger text-center">{error}</Text>
         <Pressable
-          style={[styles.retryButton, { backgroundColor: palette.tint }]}
+          className="rounded-lg px-6 py-2.5 bg-grape dark:bg-grapedark"
           onPress={() => {
             setLoading(true);
             load();
           }}>
-          <Text style={styles.retryText}>重试</Text>
+          <Text className="text-white font-semibold">重试</Text>
         </Pressable>
-      </ThemedView>
+      </View>
     );
   }
 
   if (!project) {
     return (
-      <ThemedView style={styles.center}>
-        <ThemedText>作品不存在或已被删除</ThemedText>
-      </ThemedView>
+      <View className="flex-1 items-center justify-center gap-3 p-4 bg-mist dark:bg-night">
+        <Text className="text-base leading-6 text-ink dark:text-snow">作品不存在或已被删除</Text>
+      </View>
     );
   }
 
   return (
-    <ThemedView style={styles.flex}>
+    <View className="flex-1 bg-mist dark:bg-night">
       <Stack.Screen options={{ title: project.name, headerTransparent: true }} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerClassName="gap-3">
         {/* 大图头部：肖像满铺 + 名称/关联人物叠加 */}
         <HeroHeader
           imageUrl={project.avatar ? urlMap[project.avatar] : undefined}
@@ -92,53 +90,16 @@ export default function ProjectDetailScreen() {
           chips={project.characterNames}
         />
 
-        <View style={styles.body}>
-          {project.intro ? <ThemedText style={styles.detailText}>{project.intro}</ThemedText> : null}
-          <ThemedText style={styles.sectionTitle}>周边合集 {goods.length} 件</ThemedText>
+        <View className="p-3 gap-3">
+          {project.intro ? (
+            <Text className="text-sm leading-[21px] text-ink dark:text-snow">{project.intro}</Text>
+          ) : null}
+          <Text className="text-[15px] leading-6 font-semibold text-ink dark:text-snow">
+            周边合集 {goods.length} 件
+          </Text>
           <GoodsGrid goods={goods} urlMap={urlMap} emptyText="还没有该作品的周边" />
         </View>
       </ScrollView>
-    </ThemedView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    padding: 16,
-  },
-  content: {
-    gap: 12,
-  },
-  body: {
-    padding: 12,
-    gap: 12,
-  },
-  detailText: {
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  errorText: {
-    color: '#d9534f',
-    textAlign: 'center',
-  },
-  retryButton: {
-    borderRadius: 8,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-  },
-  retryText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-});

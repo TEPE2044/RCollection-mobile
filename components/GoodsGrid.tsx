@@ -1,10 +1,9 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet } from 'react-native';
+import { FlatList, Pressable, Text } from 'react-native';
 
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
-import { ThemedText } from '@/components/themed-text';
 import type { GoodsCard } from '@/lib/api/goods';
 
 type Props = {
@@ -20,62 +19,40 @@ export function GoodsGrid({ goods, urlMap, emptyText }: Props) {
   const cellWidth = gridW > 0 ? (gridW - 20) / 3 : undefined;
 
   if (goods.length === 0) {
-    return <ThemedText style={styles.empty}>{emptyText}</ThemedText>;
+    return (
+      <Text className="text-base leading-6 text-center opacity-50 py-6 text-ink dark:text-snow">
+        {emptyText}
+      </Text>
+    );
   }
   return (
     <FlatList
       data={goods}
       keyExtractor={(item) => String(item.id)}
       numColumns={3}
-      columnWrapperStyle={styles.column}
-      contentContainerStyle={styles.listContent}
+      columnWrapperClassName="gap-2.5"
+      contentContainerClassName="gap-2.5"
       onLayout={(e) => setGridW(e.nativeEvent.layout.width)}
       scrollEnabled={false}
       renderItem={({ item }) => {
         const cover = item.coverPath ? urlMap[item.coverPath] : undefined;
         return (
           <Pressable
-            style={[styles.item, cellWidth ? { width: cellWidth } : null]}
+            style={cellWidth ? { width: cellWidth } : null}
             onPress={() => router.push(`/goods/${item.id}`)}>
             <Image
               source={cover ? { uri: cover } : PLACEHOLDER_GOODS}
-              style={styles.cover}
+              style={{ width: '100%', aspectRatio: 1, borderRadius: 4 }}
               contentFit="cover"
             />
-            <ThemedText numberOfLines={1} style={styles.caption}>
+            <Text
+              numberOfLines={1}
+              className="text-xs leading-[17px] opacity-70 mt-1 text-ink dark:text-snow">
               {item.code} {item.name}
-            </ThemedText>
+            </Text>
           </Pressable>
         );
       }}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  listContent: {
-    gap: 10,
-  },
-  column: {
-    gap: 10,
-  },
-  item: {
-    // 宽度由 onLayout 实测后精确指定，避免末行单元素被拉伸
-  },
-  cover: {
-    width: '100%',
-    aspectRatio: 1,
-    borderRadius: 4,
-  },
-  caption: {
-    fontSize: 12,
-    lineHeight: 17,
-    opacity: 0.7,
-    marginTop: 4,
-  },
-  empty: {
-    textAlign: 'center',
-    opacity: 0.5,
-    paddingVertical: 24,
-  },
-});

@@ -26,7 +26,7 @@ export default function TabLayout() {
 
   if (checking) {
     return (
-      <View style={styles.center}>
+      <View className="flex-1 items-center justify-center">
         <ActivityIndicator size="large" color={palette.tint} />
       </View>
     );
@@ -81,11 +81,3 @@ export default function TabLayout() {
     </Tabs>
   );
 }
-
-const styles = {
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-} as const;

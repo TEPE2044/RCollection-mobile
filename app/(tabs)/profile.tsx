@@ -6,15 +6,12 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { User } from '@supabase/supabase-js';
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { fetchProfileStats, type ProfileStats } from '@/lib/api/profile';
@@ -48,7 +45,6 @@ const STAT_ITEMS: { key: keyof ProfileStats; label: string }[] = [
 
 export default function ProfileScreen() {
   const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
   const palette = Colors[colorScheme ?? 'light'];
   // 顶部避让状态栏（Tab 头部已隐藏，内容须从安全区下方开始）
   const insets = useSafeAreaInsets();
@@ -100,79 +96,86 @@ export default function ProfileScreen() {
 
   if (loading) {
     return (
-      <ThemedView style={styles.center}>
+      <View className="flex-1 items-center justify-center bg-mist dark:bg-night">
         <ActivityIndicator size="large" color={palette.tint} />
-      </ThemedView>
+      </View>
     );
   }
 
-  // 设计稿配色：白卡片（dark 深紫黑）、看板娘横幅浅紫底
-  const cardBg = isDark ? '#1E1B2E' : '#FFFFFF';
-  const bannerBg = isDark ? '#1E1B2E' : '#F0EDFA';
-  const avatarPlaceholderBg = isDark ? '#2A2540' : '#E4E1F0';
   // 头像：取 auth 元数据里的 avatar_url，无则灰底占位
   const metaAvatar = user?.user_metadata?.avatar_url;
   const avatarUrl = typeof metaAvatar === 'string' && metaAvatar.length > 0 ? metaAvatar : null;
 
   return (
-    <ThemedView style={styles.container}>
+    <View className="flex-1 bg-mist dark:bg-night">
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+        contentContainerClassName="px-4 pb-6 gap-3"
+        contentContainerStyle={{ paddingTop: insets.top + 16 }}
         showsVerticalScrollIndicator={false}>
         {/* 页头：大标题 + 副标题（右上角不放设置按钮，无对应功能） */}
-        <ThemedText type="title" style={styles.pageTitle}>
-          我的收藏
-        </ThemedText>
-        <ThemedText style={[styles.pageSub, { color: palette.icon }]}>你的收藏档案</ThemedText>
+        <Text className="text-[28px] leading-8 font-bold text-ink dark:text-snow">我的收藏</Text>
+        <Text className="text-sm leading-5 -mt-1 text-muted dark:text-muteddark">你的收藏档案</Text>
 
         {/* 档案卡：头像 + 登录邮箱 + 退出登录 */}
-        <View style={[styles.card, { backgroundColor: cardBg }]}>
-          <View style={styles.profileRow}>
+        <View className="rounded-2xl p-3.5 bg-white dark:bg-panel">
+          <View className="flex-row items-center gap-3">
             {avatarUrl ? (
-              <Image source={{ uri: avatarUrl }} style={styles.avatar} contentFit="cover" />
+              <Image
+                source={{ uri: avatarUrl }}
+                style={{ width: 64, height: 64, borderRadius: 32 }}
+                contentFit="cover"
+              />
             ) : (
-              <View style={[styles.avatar, styles.avatarPlaceholder, { backgroundColor: avatarPlaceholderBg }]}>
+              <View className="w-16 h-16 rounded-[32px] items-center justify-center bg-lilacdeep dark:bg-panelhi">
                 <Ionicons name="person" size={28} color={palette.icon} />
               </View>
             )}
-            <View style={styles.profileInfo}>
-              <ThemedText numberOfLines={2} style={styles.email}>
+            <View className="flex-1 min-w-0">
+              <Text
+                numberOfLines={2}
+                className="text-[15px] leading-[21px] font-semibold text-ink dark:text-snow">
                 {user?.email ?? '未知账号'}
-              </ThemedText>
+              </Text>
             </View>
             <Pressable
-              style={[styles.logoutButton, signingOut && styles.buttonDisabled]}
+              className={`rounded-lg px-3 py-2 items-center justify-center bg-danger${
+                signingOut ? ' opacity-50' : ''
+              }`}
               disabled={signingOut}
               onPress={handleLogout}>
               {signingOut ? (
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
-                <Text style={styles.logoutText}>退出登录</Text>
+                <Text className="text-white text-[13px] font-semibold">退出登录</Text>
               )}
             </Pressable>
           </View>
-          {error.length > 0 && <ThemedText style={styles.errorText}>{error}</ThemedText>}
+          {error.length > 0 && <Text className="text-danger text-sm leading-5 mt-2">{error}</Text>}
         </View>
 
         {/* 统计行：已拥有周边 / 未拥有周边 / 收录人物 / 收录作品 */}
-        <View style={[styles.card, { backgroundColor: cardBg }]}>
+        <View className="rounded-2xl p-3.5 bg-white dark:bg-panel">
           {statsLoading ? (
-            <ActivityIndicator style={styles.statsSpinner} color={palette.tint} />
+            <ActivityIndicator className="py-3" color={palette.tint} />
           ) : statsError.length > 0 ? (
-            <View style={styles.statsErrorWrap}>
-              <ThemedText style={styles.errorText}>{statsError}</ThemedText>
+            <View className="items-center gap-3 py-2">
+              <Text className="text-danger text-sm leading-5 mt-2">{statsError}</Text>
               <Pressable
-                style={[styles.retryButton, { backgroundColor: palette.tint }]}
+                className="rounded-lg px-5 py-2 bg-grape dark:bg-grapedark"
                 onPress={loadStats}>
-                <Text style={styles.retryText}>重试</Text>
+                <Text className="text-white font-semibold">重试</Text>
               </Pressable>
             </View>
           ) : (
-            <View style={styles.statsRow}>
+            <View className="flex-row justify-between">
               {STAT_ITEMS.map((s) => (
-                <View key={s.key} style={styles.statItem}>
-                  <Text style={[styles.statNum, { color: palette.tint }]}>{stats?.[s.key] ?? 0}</Text>
-                  <Text style={[styles.statLabel, { color: palette.icon }]}>{s.label}</Text>
+                <View key={s.key} className="flex-1 items-center gap-1">
+                  <Text className="text-[22px] leading-7 font-bold text-grape dark:text-grapedark">
+                    {stats?.[s.key] ?? 0}
+                  </Text>
+                  <Text className="text-[11px] leading-[15px] text-muted dark:text-muteddark">
+                    {s.label}
+                  </Text>
                 </View>
               ))}
             </View>
@@ -180,141 +183,19 @@ export default function ProfileScreen() {
         </View>
 
         {/* 四季看板娘横幅：左侧文案 + 右侧当季图 */}
-        <View style={[styles.banner, { backgroundColor: bannerBg }]}>
-          <View style={styles.bannerTextWrap}>
-            <ThemedText style={styles.bannerTitle}>今天也要快乐收集</ThemedText>
+        <View className="rounded-2xl p-3 flex-row items-center gap-3 bg-lilac dark:bg-panel">
+          <View className="flex-1">
+            <Text className="text-base leading-[22px] font-bold text-ink dark:text-snow">
+              今天也要快乐收集
+            </Text>
           </View>
-          <Image source={mascotSource()} style={styles.mascot} contentFit="cover" />
+          <Image
+            source={mascotSource()}
+            style={{ width: 110, height: 96, borderRadius: 12 }}
+            contentFit="cover"
+          />
         </View>
       </ScrollView>
-    </ThemedView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  content: {
-    paddingHorizontal: 16,
-    paddingBottom: 24,
-    gap: 12,
-  },
-  pageTitle: {
-    fontSize: 28,
-  },
-  pageSub: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: -4,
-  },
-  card: {
-    borderRadius: 16,
-    padding: 14,
-  },
-  profileRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-  },
-  avatarPlaceholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  profileInfo: {
-    flex: 1,
-    minWidth: 0,
-  },
-  email: {
-    fontSize: 15,
-    lineHeight: 21,
-    fontWeight: '600',
-  },
-  logoutButton: {
-    backgroundColor: '#d9534f',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
-  logoutText: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  statsSpinner: {
-    paddingVertical: 12,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  statItem: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 4,
-  },
-  statNum: {
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '700',
-  },
-  statLabel: {
-    fontSize: 11,
-    lineHeight: 15,
-  },
-  statsErrorWrap: {
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 8,
-  },
-  banner: {
-    borderRadius: 16,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  bannerTextWrap: {
-    flex: 1,
-  },
-  bannerTitle: {
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '700',
-  },
-  mascot: {
-    width: 110,
-    height: 96,
-    borderRadius: 12,
-  },
-  errorText: {
-    color: '#d9534f',
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 8,
-  },
-  retryButton: {
-    borderRadius: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-  },
-  retryText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-});

@@ -7,15 +7,12 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
 
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
 import { TopSearchBar } from '@/components/TopSearchBar';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { fetchGoodsPage, type GoodsCard } from '@/lib/api/goods';
@@ -34,7 +31,6 @@ const HAVE_FILTERS: { key: string; label: string; value: HaveFilter }[] = [
 
 export default function GoodsScreen() {
   const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
   const palette = Colors[colorScheme ?? 'light'];
 
   const [cards, setCards] = useState<GoodsCard[]>([]);
@@ -91,41 +87,40 @@ export default function GoodsScreen() {
 
   // 2 列网格：按实测宽度精确切分，末行单元素不拉伸占满
   const cellWidth = gridW > 0 ? (gridW - 20 - 10) / 2 : undefined;
-  // 设计稿配色：白卡片（dark 深紫黑）、筛选 chip 浅紫底
-  const cardBg = isDark ? '#1E1B2E' : '#FFFFFF';
-  const chipBg = isDark ? '#1E1B2E' : '#F0EDFA';
-  const codeColor = isDark ? '#9BA1A6' : '#8A85A0';
-  const tagColor = isDark ? '#8F8AA8' : '#9A94B8';
 
   const renderItem = ({ item }: { item: GoodsCard }) => {
     const cover = item.coverPath ? coverUrls[item.coverPath] : undefined;
     return (
       <Pressable
-        style={[styles.card, cellWidth ? { width: cellWidth } : null, { backgroundColor: cardBg }]}
+        className="rounded-2xl overflow-hidden bg-white dark:bg-panel"
+        style={cellWidth ? { width: cellWidth } : null}
         onPress={() => router.push(`/goods/${item.id}`)}>
-        <View style={styles.coverWrap}>
+        <View className="relative">
           <Image
             source={cover ? { uri: cover } : PLACEHOLDER_GOODS}
-            style={styles.cover}
+            style={{ width: '100%', aspectRatio: 1 }}
             contentFit="cover"
           />
           {/* 封面左上角拥有状态 chip：紫底白字 / 灰底白字 */}
-          <View style={[styles.ownBadge, { backgroundColor: item.have ? palette.tint : '#7a7a7a' }]}>
-            <Text style={styles.ownBadgeText}>{item.have ? '已拥有' : '未拥有'}</Text>
+          <View
+            className={`absolute top-1.5 left-1.5 rounded-lg px-1.5 py-0.5 ${
+              item.have ? 'bg-grape dark:bg-grapedark' : 'bg-[#7a7a7a]'
+            }`}>
+            <Text className="text-white text-[11px] font-semibold">{item.have ? '已拥有' : '未拥有'}</Text>
           </View>
         </View>
-        <View style={styles.info}>
-          <ThemedText numberOfLines={1} style={styles.name}>
+        <View className="p-2.5 gap-[3px]">
+          <Text numberOfLines={1} className="text-sm leading-5 font-bold text-ink dark:text-snow">
             {item.name}
-          </ThemedText>
-          <ThemedText numberOfLines={1} style={[styles.code, { color: codeColor }]}>
+          </Text>
+          <Text numberOfLines={1} className="text-xs leading-[17px] text-ghost dark:text-muteddark">
             {item.code}
             {item.qty > 1 ? ` · ×${item.qty}` : ''}
-          </ThemedText>
+          </Text>
           {item.tagNames.length > 0 && (
-            <ThemedText numberOfLines={1} style={[styles.tags, { color: tagColor }]}>
+            <Text numberOfLines={1} className="text-[11px] leading-4 text-muted dark:text-ghostdark">
               {item.tagNames.join(' / ')}
-            </ThemedText>
+            </Text>
           )}
         </View>
       </Pressable>
@@ -134,52 +129,64 @@ export default function GoodsScreen() {
 
   if (loading) {
     return (
-      <ThemedView style={styles.center}>
+      <View className="flex-1 items-center justify-center gap-3 p-4 bg-mist dark:bg-night">
         <ActivityIndicator size="large" color={palette.tint} />
-      </ThemedView>
+      </View>
     );
   }
 
   if (error.length > 0 && cards.length === 0) {
     return (
-      <ThemedView style={styles.center}>
-        <ThemedText style={styles.errorText}>{error}</ThemedText>
-        <Pressable style={[styles.retryButton, { backgroundColor: palette.tint }]} onPress={() => load(true)}>
-          <Text style={styles.retryText}>重试</Text>
+      <View className="flex-1 items-center justify-center gap-3 p-4 bg-mist dark:bg-night">
+        <Text className="text-base leading-6 text-danger text-center">{error}</Text>
+        <Pressable
+          className="rounded-lg px-6 py-2.5 bg-grape dark:bg-grapedark"
+          onPress={() => load(true)}>
+          <Text className="text-white font-semibold">重试</Text>
         </Pressable>
-      </ThemedView>
+      </View>
     );
   }
 
   return (
-    <ThemedView style={styles.flex}>
+    <View className="flex-1 bg-mist dark:bg-night">
       <TopSearchBar />
       {/* 拥有状态筛选 chips：全部 / 已拥有 / 未拥有 */}
+      {/* 横向滚动条必须自我收缩（grow-0）：默认会拉伸占满父容器剩余高度，chips 被拉成竖长条 */}
+      {/* 注意：contentContainer 不能加 items-start——会让横滑容器纵向按内容收缩、
+          裁掉 chip 胶囊下缘，视觉上文字贴死下方列表（纵向拉伸由 grow-0 兜住） */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={styles.chipsScroll}
-        contentContainerStyle={styles.chipsRow}>
+        className="grow-0"
+        contentContainerClassName="px-3 pt-0.5 pb-2.5 gap-2">
         {HAVE_FILTERS.map((f) => {
           const selected = haveFilter === f.value;
           return (
             <Pressable
               key={f.key}
-              style={[styles.chip, { backgroundColor: selected ? palette.tint : chipBg }]}
+              className={`rounded-full px-3.5 py-1.5 ${
+                selected ? 'bg-grape dark:bg-grapedark' : 'bg-lilac dark:bg-panel'
+              }`}
               onPress={() => setHaveFilter(f.value)}>
-              <Text style={[styles.chipText, { color: selected ? '#FFFFFF' : palette.text }]}>{f.label}</Text>
+              <Text
+                className={`text-[13px] leading-[18px] font-medium ${
+                  selected ? 'text-white' : 'text-ink dark:text-snow'
+                }`}>
+                {f.label}
+              </Text>
             </Pressable>
           );
         })}
       </ScrollView>
       <FlatList
-        style={styles.flex}
+        className="flex-1"
         data={cards}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
         numColumns={2}
-        columnWrapperStyle={styles.column}
-        contentContainerStyle={styles.listContent}
+        columnWrapperClassName="gap-2.5"
+        contentContainerClassName="p-2.5 pt-1 gap-2.5"
         onLayout={(e) => setGridW(e.nativeEvent.layout.width)}
         onEndReached={() => {
           if (hasMore && !loadingMore && !refreshing) load(false);
@@ -194,139 +201,24 @@ export default function GoodsScreen() {
           />
         }
         ListEmptyComponent={
-          <ThemedView style={styles.center}>
-            <ThemedText>暂无周边数据</ThemedText>
-          </ThemedView>
+          <View className="flex-1 items-center justify-center gap-3 p-4 bg-mist dark:bg-night">
+            <Text className="text-base leading-6 text-ink dark:text-snow">暂无周边数据</Text>
+          </View>
         }
         ListFooterComponent={
           loadingMore ? (
-            <ActivityIndicator style={styles.footer} color={palette.tint} />
+            <ActivityIndicator className="py-3" color={palette.tint} />
           ) : !hasMore && cards.length > 0 ? (
-            <ThemedText style={styles.footer}>已加载全部</ThemedText>
+            <Text className="py-3 text-center text-base leading-6 text-ink dark:text-snow">已加载全部</Text>
           ) : null
         }
       />
       {/* 局部刷新失败但已有数据时不打断浏览，仅条状提示 */}
       {error.length > 0 && cards.length > 0 && (
-        <View style={styles.errorBar}>
-          <Text style={styles.errorBarText}>{error}</Text>
+        <View className="absolute bottom-3 left-3 right-3 bg-[#d9534fE6] rounded-lg p-2.5">
+          <Text className="text-white text-[13px] leading-6 text-center">{error}</Text>
         </View>
       )}
-    </ThemedView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    padding: 16,
-  },
-  chipsScroll: {
-    // 横向滚动条必须自我收缩：默认会拉伸占满父容器剩余高度，chips 被拉成竖长条
-    flexGrow: 0,
-  },
-  chipsRow: {
-    // 注意：这里不能加 alignItems: 'flex-start'——会让横滑容器纵向按内容收缩、
-    // 裁掉 chip 胶囊下缘，视觉上文字贴死下方列表（纵向拉伸由 flexGrow: 0 兜住）
-    paddingHorizontal: 12,
-    paddingTop: 2,
-    paddingBottom: 10,
-    gap: 8,
-  },
-  chip: {
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-  },
-  chipText: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '500',
-  },
-  listContent: {
-    padding: 10,
-    paddingTop: 4,
-    gap: 10,
-  },
-  column: {
-    gap: 10,
-  },
-  card: {
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  coverWrap: {
-    position: 'relative',
-  },
-  cover: {
-    width: '100%',
-    aspectRatio: 1,
-  },
-  ownBadge: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    borderRadius: 8,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  ownBadgeText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  info: {
-    padding: 10,
-    gap: 3,
-  },
-  name: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '700',
-  },
-  code: {
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  tags: {
-    fontSize: 11,
-    lineHeight: 16,
-  },
-  footer: {
-    paddingVertical: 12,
-    textAlign: 'center',
-  },
-  errorText: {
-    color: '#d9534f',
-    textAlign: 'center',
-  },
-  errorBar: {
-    position: 'absolute',
-    bottom: 12,
-    left: 12,
-    right: 12,
-    backgroundColor: '#d9534fE6',
-    borderRadius: 8,
-    padding: 10,
-  },
-  errorBarText: {
-    color: '#fff',
-    fontSize: 13,
-    textAlign: 'center',
-  },
-  retryButton: {
-    borderRadius: 8,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-  },
-  retryText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-});
