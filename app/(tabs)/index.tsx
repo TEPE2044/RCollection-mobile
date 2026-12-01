@@ -158,6 +158,7 @@ export default function GoodsScreen() {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.chipsScroll}
         contentContainerStyle={styles.chipsRow}>
         {HAVE_FILTERS.map((f) => {
           const selected = haveFilter === f.value;
@@ -225,10 +226,15 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 16,
   },
+  chipsScroll: {
+    // 横向滚动条必须自我收缩：默认会拉伸占满父容器剩余高度，chips 被拉成竖长条
+    flexGrow: 0,
+  },
   chipsRow: {
     paddingHorizontal: 12,
     paddingBottom: 8,
     gap: 8,
+    alignItems: 'flex-start',
   },
   chip: {
     borderRadius: 999,
