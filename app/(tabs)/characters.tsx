@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -9,9 +8,10 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
-  View,
 } from 'react-native';
 
+import { PLACEHOLDER_PORTRAIT } from '@/components/placeholders';
+import { SearchBar } from '@/components/SearchBar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -24,15 +24,24 @@ export default function CharactersScreen() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
 
+  const [keyword, setKeyword] = useState('');
+  const [query, setQuery] = useState('');
   const [items, setItems] = useState<CharacterListItem[]>([]);
   const [avatarUrls, setAvatarUrls] = useState<Record<string, string>>({});
+  const [gridW, setGridW] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
+  // 400ms 防抖后触发服务端搜索
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(keyword.trim()), 400);
+    return () => clearTimeout(t);
+  }, [keyword]);
+
   const load = useCallback(async () => {
     try {
-      const rows = await listCharacters();
+      const rows = await listCharacters(query);
       const paths = rows
         .map((r) => r.avatar)
         .filter((p): p is string => p !== null);
@@ -45,23 +54,26 @@ export default function CharactersScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [query]);
 
   useEffect(() => {
     load();
   }, [load]);
 
+  // 2 列网格：按实测宽度精确切分，末行单元素不拉伸占满
+  const cellWidth = gridW > 0 ? (gridW - 20 - 10) / 2 : undefined;
+
   const renderItem = ({ item }: { item: CharacterListItem }) => {
     const avatar = item.avatar ? avatarUrls[item.avatar] : undefined;
     return (
-      <Pressable style={styles.cell} onPress={() => router.push(`/character/${item.id}`)}>
-        {avatar ? (
-          <Image source={{ uri: avatar }} style={styles.portrait} contentFit="cover" />
-        ) : (
-          <View style={[styles.portrait, styles.portraitEmpty, { backgroundColor: '#00000018' }]}>
-            <Ionicons name="person-outline" size={32} color={palette.icon} />
-          </View>
-        )}
+      <Pressable
+        style={[styles.cell, cellWidth ? { width: cellWidth } : null]}
+        onPress={() => router.push(`/c/${item.id}`)}>
+        <Image
+          source={avatar ? { uri: avatar } : PLACEHOLDER_PORTRAIT}
+          style={styles.portrait}
+          contentFit="cover"
+        />
         <ThemedText numberOfLines={1} style={styles.name}>
           {item.name}
         </ThemedText>
@@ -91,6 +103,7 @@ export default function CharactersScreen() {
 
   return (
     <ThemedView style={styles.flex}>
+      <SearchBar value={keyword} onChangeText={setKeyword} placeholder="搜索人物名称" />
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.id)}
@@ -98,6 +111,7 @@ export default function CharactersScreen() {
         numColumns={2}
         columnWrapperStyle={styles.column}
         contentContainerStyle={styles.listContent}
+        onLayout={(e) => setGridW(e.nativeEvent.layout.width)}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -108,7 +122,7 @@ export default function CharactersScreen() {
         }
         ListEmptyComponent={
           <ThemedView style={styles.center}>
-            <ThemedText>暂无人物数据</ThemedText>
+            <ThemedText>没有匹配的人物</ThemedText>
           </ThemedView>
         }
       />
@@ -135,16 +149,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   cell: {
-    flex: 1,
+    // 宽度由 onLayout 实测后精确指定，避免末行单元素被拉伸
   },
   portrait: {
     width: '100%',
     aspectRatio: 3 / 4,
     borderRadius: 12,
-  },
-  portraitEmpty: {
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   name: {
     fontSize: 14,

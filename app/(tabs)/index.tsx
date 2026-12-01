@@ -1,5 +1,5 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,6 +11,8 @@ import {
   View,
 } from 'react-native';
 
+import { PLACEHOLDER_GOODS } from '@/components/placeholders';
+import { SearchBar } from '@/components/SearchBar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -27,14 +29,23 @@ export default function GoodsScreen() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
 
+  const [keyword, setKeyword] = useState('');
+  const [query, setQuery] = useState('');
   const [cards, setCards] = useState<GoodsCard[]>([]);
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
+  const [gridW, setGridW] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+
+  // 400ms 防抖后触发服务端搜索
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(keyword.trim()), 400);
+    return () => clearTimeout(t);
+  }, [keyword]);
 
   const load = useCallback(
     async (reset: boolean) => {
@@ -46,7 +57,7 @@ export default function GoodsScreen() {
         setLoadingMore(true);
       }
       try {
-        const rows = await fetchGoodsPage(target);
+        const rows = await fetchGoodsPage(target, query);
         const paths = rows
           .map((r) => r.coverPath)
           .filter((p): p is string => p !== null);
@@ -68,27 +79,30 @@ export default function GoodsScreen() {
         setLoadingMore(false);
       }
     },
-    [page, cards.length],
+    [page, query, cards.length],
   );
 
   useEffect(() => {
     load(true);
-    // 仅首屏加载一次
+    // 仅在搜索词变化时重新加载（输入防抖已在上面处理）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [query]);
+
+  // 2 列网格：按实测宽度精确切分，末行单元素不拉伸占满
+  const cellWidth = gridW > 0 ? (gridW - 20 - 10) / 2 : undefined;
 
   const renderItem = ({ item }: { item: GoodsCard }) => {
     const cover = item.coverPath ? coverUrls[item.coverPath] : undefined;
     return (
-      <View style={[styles.card, { backgroundColor: palette.background }]}>
+      <Pressable
+        style={[styles.card, cellWidth ? { width: cellWidth } : null, { backgroundColor: palette.background }]}
+        onPress={() => router.push(`/goods/${item.id}`)}>
         <View style={styles.coverWrap}>
-          {cover ? (
-            <Image source={{ uri: cover }} style={styles.cover} contentFit="cover" />
-          ) : (
-            <View style={[styles.cover, styles.coverEmpty]}>
-              <Ionicons name="image-outline" size={36} color={palette.icon} />
-            </View>
-          )}
+          <Image
+            source={cover ? { uri: cover } : PLACEHOLDER_GOODS}
+            style={styles.cover}
+            contentFit="cover"
+          />
           <View style={[styles.ownBadge, { backgroundColor: item.have ? OWNED_COLOR : '#7a7a7a' }]}>
             <Text style={styles.ownBadgeText}>{item.have ? '已拥有' : '未拥有'}</Text>
           </View>
@@ -107,7 +121,7 @@ export default function GoodsScreen() {
             </ThemedText>
           )}
         </View>
-      </View>
+      </Pressable>
     );
   };
 
@@ -132,6 +146,7 @@ export default function GoodsScreen() {
 
   return (
     <ThemedView style={styles.flex}>
+      <SearchBar value={keyword} onChangeText={setKeyword} placeholder="搜索周边名称" />
       <FlatList
         data={cards}
         keyExtractor={(item) => String(item.id)}
@@ -139,6 +154,7 @@ export default function GoodsScreen() {
         numColumns={2}
         columnWrapperStyle={styles.column}
         contentContainerStyle={styles.listContent}
+        onLayout={(e) => setGridW(e.nativeEvent.layout.width)}
         onEndReached={() => {
           if (hasMore && !loadingMore && !refreshing) load(false);
         }}
@@ -153,7 +169,7 @@ export default function GoodsScreen() {
         }
         ListEmptyComponent={
           <ThemedView style={styles.center}>
-            <ThemedText>暂无周边数据</ThemedText>
+            <ThemedText>没有匹配的周边</ThemedText>
           </ThemedView>
         }
         ListFooterComponent={
@@ -186,14 +202,14 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   listContent: {
-    padding: 8,
+    padding: 10,
+    paddingTop: 8,
     gap: 8,
   },
   column: {
-    gap: 8,
+    gap: 10,
   },
   card: {
-    flex: 1,
     borderRadius: 10,
     overflow: 'hidden',
     elevation: 1,
@@ -204,11 +220,6 @@ const styles = StyleSheet.create({
   cover: {
     width: '100%',
     aspectRatio: 1,
-  },
-  coverEmpty: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#00000010',
   },
   ownBadge: {
     position: 'absolute',

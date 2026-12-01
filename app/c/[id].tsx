@@ -8,18 +8,18 @@ import { GoodsGrid } from '@/components/GoodsGrid';
 import { HeroHeader } from '@/components/HeroHeader';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
-import { getProject, type ProjectDetail } from '@/lib/api/project';
-import { fetchGoodsByProject, type GoodsCard } from '@/lib/api/goods';
+import { getCharacter, type CharacterDetail } from '@/lib/api/character';
+import { fetchGoodsByCharacter, type GoodsCard } from '@/lib/api/goods';
 import { signedUrls } from '@/lib/api/storage';
 import { toApiError } from '@/lib/supabase';
 
-export default function ProjectDetailScreen() {
+export default function CharacterDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const projectId = Number(id);
+  const charId = Number(id);
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
 
-  const [project, setProject] = useState<ProjectDetail | null>(null);
+  const [char, setChar] = useState<CharacterDetail | null>(null);
   const [goods, setGoods] = useState<GoodsCard[]>([]);
   const [urlMap, setUrlMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -27,15 +27,15 @@ export default function ProjectDetailScreen() {
 
   const load = useCallback(async () => {
     try {
-      const detail = await getProject(projectId);
-      const collection = await fetchGoodsByProject(projectId);
+      const detail = await getCharacter(charId);
+      const collection = await fetchGoodsByCharacter(charId);
       // 肖像 + 全部封面一次性批量签名（私有桶，1 小时有效）
       const paths = [
         ...(detail.avatar ? [detail.avatar] : []),
         ...collection.map((g) => g.coverPath).filter((p): p is string => p !== null),
       ];
       setUrlMap(await signedUrls(paths));
-      setProject(detail);
+      setChar(detail);
       setGoods(collection);
       setError('');
     } catch (raw) {
@@ -43,11 +43,11 @@ export default function ProjectDetailScreen() {
     } finally {
       setLoading(false);
     }
-  }, [projectId]);
+  }, [charId]);
 
   useEffect(() => {
-    if (Number.isFinite(projectId)) load();
-  }, [load, projectId]);
+    if (Number.isFinite(charId)) load();
+  }, [load, charId]);
 
   if (loading) {
     return (
@@ -73,30 +73,29 @@ export default function ProjectDetailScreen() {
     );
   }
 
-  if (!project) {
+  if (!char) {
     return (
       <ThemedView style={styles.center}>
-        <ThemedText>作品不存在或已被删除</ThemedText>
+        <ThemedText>人物不存在或已被删除</ThemedText>
       </ThemedView>
     );
   }
 
   return (
     <ThemedView style={styles.flex}>
-      <Stack.Screen options={{ title: project.name, headerTransparent: true }} />
+      <Stack.Screen options={{ title: char.name, headerTransparent: true }} />
       <ScrollView contentContainerStyle={styles.content}>
-        {/* 大图头部：肖像满铺 + 名称/关联人物叠加 */}
+        {/* 大图头部：肖像满铺 + 名称/关联作品叠加 */}
         <HeroHeader
-          imageUrl={project.avatar ? urlMap[project.avatar] : undefined}
-          fallbackIcon="videocam-outline"
-          title={project.name}
-          chips={project.characterNames}
+          imageUrl={char.avatar ? urlMap[char.avatar] : undefined}
+          title={char.name}
+          chips={char.projectNames}
         />
 
         <View style={styles.body}>
-          {project.intro && <ThemedText style={styles.detailText}>{project.intro}</ThemedText>}
+          {char.detail && <ThemedText style={styles.detailText}>{char.detail}</ThemedText>}
           <ThemedText style={styles.sectionTitle}>周边合集 {goods.length} 件</ThemedText>
-          <GoodsGrid goods={goods} urlMap={urlMap} emptyText="还没有该作品的周边" />
+          <GoodsGrid goods={goods} urlMap={urlMap} emptyText="还没有该人物的周边" />
         </View>
       </ScrollView>
     </ThemedView>

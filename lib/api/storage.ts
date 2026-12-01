@@ -8,6 +8,13 @@ export async function uploadPic(file: Blob, ext: string): Promise<string> {
   return path;
 }
 
+/** RN 场景：以二进制上传（配合 base64 解码使用） */
+export async function uploadBytes(data: Uint8Array, ext: string): Promise<string> {
+  const path = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  await run(supabase.storage.from(BUCKET).upload(path, data));
+  return path;
+}
+
 /** 列表/详情图片展示：私有桶签名 URL（1 小时） */
 export async function signedUrls(paths: string[]): Promise<Record<string, string>> {
   if (!paths.length) return {};

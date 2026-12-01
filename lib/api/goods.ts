@@ -45,16 +45,16 @@ function mapGoodsRows(rows: RawGoodsRow[] | null): GoodsCard[] {
 
 const GOODS_SELECT = 'id, code, name, have, qty, goods_pic(pic, sort), goods_tag(tag(name))';
 
-/** 按页拉取周边（updated_at 倒序）。page 从 0 开始，返回不足一页即已到末页 */
-export async function fetchGoodsPage(page: number): Promise<GoodsCard[]> {
+/** 按页拉取周边（updated_at 倒序）。page 从 0 开始，返回不足一页即已到末页；keyword 按名称模糊匹配 */
+export async function fetchGoodsPage(page: number, keyword = ''): Promise<GoodsCard[]> {
   const from = page * PAGE_SIZE;
-  const data = await run(
-    supabase
-      .from('goods')
-      .select(GOODS_SELECT)
-      .order('updated_at', { ascending: false })
-      .range(from, from + PAGE_SIZE - 1),
-  );
+  let query = supabase
+    .from('goods')
+    .select(GOODS_SELECT)
+    .order('updated_at', { ascending: false })
+    .range(from, from + PAGE_SIZE - 1);
+  if (keyword) query = query.ilike('name', `%${keyword}%`);
+  const data = await run(query);
   return mapGoodsRows(data as unknown as RawGoodsRow[]);
 }
 
@@ -101,4 +101,67 @@ export async function fetchGoodsByProject(pid: number): Promise<GoodsCard[]> {
     from += PAGE_SIZE;
   }
   return all;
+}
+
+/** 周边详情：全部图片按 sort 升序（展示为主，含 memo 与标签） */
+export type GoodsDetail = {
+  id: number;
+  code: string;
+  name: string;
+  memo: string | null;
+  have: boolean;
+  qty: number;
+  pics: Array<{ pic: string; sort: number }>;
+  tagNames: string[];
+};
+
+export async function fetchGoodsDetail(id: number): Promise<GoodsDetail> {
+  const data = await run(
+    supabase
+      .from('goods')
+      .select('id, code, name, memo, have, qty, goods_pic(pic, sort), goods_tag(tag(name))')
+      .eq('id', id)
+      .single(),
+  );
+  const row = data as unknown as {
+    id: number;
+    code: string;
+    name: string;
+    memo: string | null;
+    have: boolean;
+    qty: number;
+    goods_pic: Array<{ pic: string; sort: number }> | null;
+    goods_tag: Array<{ tag: { name: string } }> | null;
+  };
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    memo: row.memo,
+    have: row.have,
+    qty: row.qty,
+    pics: [...(row.goods_pic ?? [])].sort((a, b) => a.sort - b.sort),
+    tagNames: (row.goods_tag ?? []).map((t) => t.tag.name),
+  };
+}
+
+/** 轻管理：切换拥有状态 */
+export async function setGoodsHave(id: number, have: boolean): Promise<void> {
+  await run(supabase.from('goods').update({ have }).eq('id', id));
+}
+
+/** 轻管理：修改数量（下限 1） */
+export async function setGoodsQty(id: number, qty: number): Promise<void> {
+  await run(supabase.from('goods').update({ qty: Math.max(1, qty) }).eq('id', id));
+}
+
+/** 轻管理：补图。上传图片文件并追加为 sort 最大的一张 */
+export async function addGoodsPic(gid: number, data: Uint8Array, ext: string): Promise<string> {
+  const { uploadBytes } = await import('../api/storage');
+  const path = await uploadBytes(data, ext);
+  const existing = await run(supabase.from('goods_pic').select('sort').eq('gid', gid));
+  const rows = existing as unknown as Array<{ sort: number }>;
+  const maxSort = (rows ?? []).reduce((m, r) => Math.max(m, r.sort), 0);
+  await run(supabase.from('goods_pic').insert({ gid, pic: path, sort: maxSort + 1 }));
+  return path;
 }

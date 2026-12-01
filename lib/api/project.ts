@@ -16,14 +16,14 @@ export type ProjectDetail = {
   characterNames: string[];
 };
 
-/** 作品列表：按名称排序，带关联人物数（与 Web 端列表口径一致） */
-export async function listProjects(): Promise<ProjectListItem[]> {
-  const data = await run(
-    supabase
-      .from('project')
-      .select('id, name, avatar, intro, character_project(crt_id)')
-      .order('name'),
-  );
+/** 作品列表：按名称排序，带关联人物数（与 Web 端列表口径一致），keyword 按名称模糊匹配 */
+export async function listProjects(keyword = ''): Promise<ProjectListItem[]> {
+  let query = supabase
+    .from('project')
+    .select('id, name, avatar, intro, character_project(crt_id)')
+    .order('name');
+  if (keyword) query = query.ilike('name', `%${keyword}%`);
+  const data = await run(query);
   const rows = data as unknown as Array<{
     id: number;
     name: string;

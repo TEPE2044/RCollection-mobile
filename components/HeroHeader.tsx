@@ -1,32 +1,23 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { ComponentType } from 'react';
+import { PLACEHOLDER_PORTRAIT } from '@/components/placeholders';
 
 type Props = {
   imageUrl?: string;
-  fallbackIcon: keyof typeof Ionicons.glyphMap;
   title: string;
   chips: string[];
 };
 
 /** 详情页大图头部（网易云歌手页结构）：肖像满铺 + 底部压暗渐变 + 名称与关联标签叠加 */
-export function HeroHeader({ imageUrl, fallbackIcon, title, chips }: Props) {
-  const IoniconsComp = Ionicons as unknown as ComponentType<{
-    name: keyof typeof Ionicons.glyphMap;
-    size: number;
-    color: string;
-  }>;
+export function HeroHeader({ imageUrl, title, chips }: Props) {
   return (
     <View style={styles.hero}>
       {imageUrl ? (
         <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
       ) : (
-        <View style={[StyleSheet.absoluteFill, styles.heroEmpty]}>
-          <IoniconsComp name={fallbackIcon} size={56} color="#ffffff59" />
-        </View>
+        <Image source={PLACEHOLDER_PORTRAIT} style={StyleSheet.absoluteFill} contentFit="cover" />
       )}
       <LinearGradient
         colors={['rgba(0,0,0,0.12)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.9)']}
@@ -54,10 +45,6 @@ const styles = StyleSheet.create({
   hero: {
     height: 280,
     backgroundColor: '#1c1c20',
-  },
-  heroEmpty: {
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   heroBottom: {
     position: 'absolute',
