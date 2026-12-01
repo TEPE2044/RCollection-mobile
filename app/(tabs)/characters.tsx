@@ -6,7 +6,6 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -126,13 +125,9 @@ export default function CharactersScreen() {
   return (
     <ThemedView style={styles.flex}>
       <TopSearchBar />
-      {/* 作品筛选 chips：全部作品 + 各作品名（选项拉取失败时不渲染） */}
+      {/* 作品筛选 chips：全部作品 + 各作品名（选项拉取失败时不渲染）。换行铺开保证所有标签完整可见 */}
       {optionsReady && projectOptions.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.chipsScroll}
-          contentContainerStyle={styles.chipsRow}>
+        <View style={styles.chipsRow}>
           <Pressable
             style={[styles.chip, { backgroundColor: selectedProject === undefined ? palette.tint : chipBg }]}
             onPress={() => setSelectedProject(undefined)}>
@@ -155,7 +150,7 @@ export default function CharactersScreen() {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
       )}
       <FlatList
         data={items}
@@ -194,15 +189,13 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 16,
   },
-  chipsScroll: {
-    // 横向滚动条必须自我收缩：默认会拉伸占满父容器剩余高度，chips 被拉成竖长条
-    flexGrow: 0,
-  },
   chipsRow: {
+    // 换行铺开：作品多时全部展示，不做横向截断
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingHorizontal: 12,
     paddingBottom: 8,
     gap: 8,
-    alignItems: 'flex-start',
   },
   chip: {
     borderRadius: 999,
