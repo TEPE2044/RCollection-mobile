@@ -40,6 +40,9 @@ export default function SearchScreen() {
   const [avatarUrls, setAvatarUrls] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // 结果区实测宽度：用于 2 列网格精确切分（末行单元素不拉伸占满整行）
+  const [listW, setListW] = useState(0);
+  const cellWidth = listW > 0 ? (listW - 20 - 10) / 2 : undefined;
 
   // 400ms 防抖
   useEffect(() => {
@@ -143,7 +146,9 @@ export default function SearchScreen() {
           <ThemedText style={styles.hintText}>没有匹配的结果</ThemedText>
         </ThemedView>
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          onLayout={(e) => setListW(e.nativeEvent.layout.width)}>
           {goods.length > 0 && (
             <View style={styles.section}>
               <ThemedText style={styles.sectionTitle}>周边 · {goods.length} 件</ThemedText>
@@ -156,7 +161,9 @@ export default function SearchScreen() {
                 renderItem={({ item }) => {
                   const cover = item.coverPath ? coverUrls[item.coverPath] : undefined;
                   return (
-                    <Pressable style={styles.goodsCell} onPress={() => router.push(`/goods/${item.id}`)}>
+                    <Pressable
+                      style={[styles.goodsCell, cellWidth ? { width: cellWidth } : null]}
+                      onPress={() => router.push(`/goods/${item.id}`)}>
                       <Image
                         source={cover ? { uri: cover } : require('@/assets/images/placeholder-goods.jpg')}
                         style={styles.goodsCover}
@@ -185,7 +192,9 @@ export default function SearchScreen() {
                 renderItem={({ item }) => {
                   const avatar = item.avatar ? avatarUrls[item.avatar] : undefined;
                   return (
-                    <Pressable style={styles.portraitCell} onPress={() => router.push(`/c/${item.id}`)}>
+                    <Pressable
+                      style={[styles.portraitCell, cellWidth ? { width: cellWidth } : null]}
+                      onPress={() => router.push(`/c/${item.id}`)}>
                       <Image
                         source={avatar ? { uri: avatar } : require('@/assets/images/placeholder-portrait.jpg')}
                         style={styles.portraitCover}
@@ -213,7 +222,9 @@ export default function SearchScreen() {
                 renderItem={({ item }) => {
                   const avatar = item.avatar ? avatarUrls[item.avatar] : undefined;
                   return (
-                    <Pressable style={styles.portraitCell} onPress={() => router.push(`/p/${item.id}`)}>
+                    <Pressable
+                      style={[styles.portraitCell, cellWidth ? { width: cellWidth } : null]}
+                      onPress={() => router.push(`/p/${item.id}`)}>
                       <Image
                         source={avatar ? { uri: avatar } : require('@/assets/images/placeholder-portrait.jpg')}
                         style={styles.portraitCover}
@@ -290,7 +301,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   goodsCell: {
-    flex: 1,
+    // 不再用 flex:1：宽度由实测值精确给出，末行单元素保持正常格宽
+    overflow: 'hidden',
   },
   goodsCover: {
     width: '100%',
@@ -309,7 +321,7 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
   portraitCell: {
-    flex: 1,
+    overflow: 'hidden',
   },
   portraitCover: {
     width: '100%',
