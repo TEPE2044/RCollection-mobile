@@ -20,22 +20,34 @@ import { Colors } from '@/constants/theme';
 import { fetchProfileStats, type ProfileStats } from '@/lib/api/profile';
 import { supabase, toApiError } from '@/lib/supabase';
 
-// 四季看板娘横幅图：按当前月份选图（3~5 春 / 6~8 夏 / 9~11 秋 / 12~2 冬）
+// 看板娘图库：每季一个图池，进页面时从当季池里随机选一张（3~5 春 / 6~8 夏 / 9~11 秋 / 12~2 冬）
 // @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
 const MASCOT_SPRING = require('@/assets/images/mascot-spring.jpg');
-// @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
-const MASCOT_SUMMER = require('@/assets/images/mascot-summer.jpg');
 // @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
 const MASCOT_AUTUMN = require('@/assets/images/mascot-autumn.jpg');
 // @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
 const MASCOT_WINTER = require('@/assets/images/mascot-winter.jpg');
+// @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
+const MIRA_SUMMER_1 = require('@/assets/images/mira-summer-swimsuit1.jpg');
+// @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
+const MIRA_SUMMER_2 = require('@/assets/images/mira-summer-swimsuit2.jpg');
+
+// 有新的看板娘图直接往对应季度的池子里加即可
+const MASCOT_POOLS: Record<'spring' | 'summer' | 'autumn' | 'winter', number[]> = {
+  spring: [MASCOT_SPRING],
+  summer: [MIRA_SUMMER_1, MIRA_SUMMER_2],
+  autumn: [MASCOT_AUTUMN],
+  winter: [MASCOT_WINTER],
+};
 
 function mascotSource(): number {
   const month = new Date().getMonth() + 1;
-  if (month >= 3 && month <= 5) return MASCOT_SPRING;
-  if (month >= 6 && month <= 8) return MASCOT_SUMMER;
-  if (month >= 9 && month <= 11) return MASCOT_AUTUMN;
-  return MASCOT_WINTER;
+  const season =
+    month >= 3 && month <= 5 ? 'spring' :
+    month >= 6 && month <= 8 ? 'summer' :
+    month >= 9 && month <= 11 ? 'autumn' : 'winter';
+  const pool = MASCOT_POOLS[season];
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 // 统计行四列：字段与展示名一一对应
@@ -57,6 +69,8 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
+  // 看板娘横幅：进页面时选定一张，重渲染不换图
+  const [mascotImage] = useState(() => mascotSource());
 
   // 收藏档案统计：独立加载，失败可单独重试
   const [stats, setStats] = useState<ProfileStats | null>(null);
@@ -184,7 +198,7 @@ export default function ProfileScreen() {
           <View style={styles.bannerTextWrap}>
             <ThemedText style={styles.bannerTitle}>今天也要快乐收集</ThemedText>
           </View>
-          <Image source={mascotSource()} style={styles.mascot} contentFit="cover" />
+          <Image source={mascotImage} style={styles.mascot} contentFit="cover" contentPosition="top" />
         </View>
       </ScrollView>
     </ThemedView>
