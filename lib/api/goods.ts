@@ -46,8 +46,8 @@ function mapGoodsRows(rows: RawGoodsRow[] | null): GoodsCard[] {
 
 const GOODS_SELECT = 'id, code, name, have, qty, goods_pic(pic, sort), goods_tag(tag(name))';
 
-/** 按页拉取周边（updated_at 倒序）。page 从 0 开始，返回不足一页即已到末页；keyword 按名称模糊匹配 */
-export async function fetchGoodsPage(page: number, keyword = ''): Promise<GoodsCard[]> {
+/** 按页拉取周边（updated_at 倒序）。page 从 0 开始，返回不足一页即已到末页；keyword 按名称模糊匹配；have 有值时按拥有状态过滤 */
+export async function fetchGoodsPage(page: number, keyword = '', have?: boolean): Promise<GoodsCard[]> {
   const from = page * PAGE_SIZE;
   let query = supabase
     .from('goods')
@@ -55,6 +55,7 @@ export async function fetchGoodsPage(page: number, keyword = ''): Promise<GoodsC
     .order('updated_at', { ascending: false })
     .range(from, from + PAGE_SIZE - 1);
   if (keyword) query = query.ilike('name', `%${keyword}%`);
+  if (have !== undefined) query = query.eq('have', have);
   const data = await run(query);
   return mapGoodsRows(data as unknown as RawGoodsRow[]);
 }

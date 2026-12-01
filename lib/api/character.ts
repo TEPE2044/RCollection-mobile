@@ -16,13 +16,15 @@ export type CharacterDetail = {
   projectNames: string[];
 };
 
-/** 人物列表：按名称排序，带关联作品与周边件数（与 Web 端列表口径一致），keyword 按名称模糊匹配 */
-export async function listCharacters(keyword = ''): Promise<CharacterListItem[]> {
+/** 人物列表：按名称排序，带关联作品与周边件数（与 Web 端列表口径一致），keyword 按名称模糊匹配；projectId 有值时按关联作品过滤 */
+export async function listCharacters(keyword = '', projectId?: number): Promise<CharacterListItem[]> {
   let query = supabase
     .from('character')
     .select('id, name, avatar, character_project(project(id, name)), goods_character(gid)')
     .order('name');
   if (keyword) query = query.ilike('name', `%${keyword}%`);
+  // 嵌套过滤（PostgREST 官方形式）：character_project 表的项目外键列名为 pid（见 supabase/schema.sql）
+  if (projectId !== undefined) query = query.eq('character_project.pid', projectId);
   const data = await run(query);
   const rows = data as unknown as Array<{
     id: number;
