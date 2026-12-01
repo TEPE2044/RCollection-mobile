@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
+import { TopSearchBar } from '@/components/TopSearchBar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -136,6 +137,7 @@ export default function GoodsScreen() {
 
   return (
     <ThemedView style={styles.flex}>
+      <TopSearchBar />
       <FlatList
         data={cards}
         keyExtractor={(item) => String(item.id)}

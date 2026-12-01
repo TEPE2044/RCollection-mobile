@@ -5,7 +5,6 @@ import { ActivityIndicator, View } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
 
 import { HapticTab } from '@/components/haptic-tab';
-import { SearchPill } from '@/components/SearchPill';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { supabase } from '@/lib/supabase';
@@ -41,33 +40,24 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: palette.tint,
-        headerShown: true,
-        headerShadowVisible: false,
-        headerStyle: { backgroundColor: palette.background },
-        headerTintColor: palette.text,
+        headerShown: false,
         tabBarButton: HapticTab,
       }}>
       <Tabs.Screen
         name="index"
         options={{
-          title: '周边',
-          headerTitle: () => <SearchPill />,
           tabBarIcon: ({ color }) => <Ionicons size={26} name="grid-outline" color={color} />,
         }}
       />
       <Tabs.Screen
         name="characters"
         options={{
-          title: '人物',
-          headerTitle: () => <SearchPill />,
           tabBarIcon: ({ color }) => <Ionicons size={26} name="people-outline" color={color} />,
         }}
       />
       <Tabs.Screen
         name="projects"
         options={{
-          title: '作品',
-          headerTitle: () => <SearchPill />,
           tabBarIcon: ({ color }) => <Ionicons size={26} name="film-outline" color={color} />,
         }}
       />

@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import { PLACEHOLDER_PORTRAIT } from '@/components/placeholders';
+import { TopSearchBar } from '@/components/TopSearchBar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -94,6 +95,7 @@ export default function CharactersScreen() {
 
   return (
     <ThemedView style={styles.flex}>
+      <TopSearchBar />
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.id)}

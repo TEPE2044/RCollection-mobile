@@ -98,6 +98,24 @@ export default function GoodsDetailScreen() {
     runAction(() => setGoodsQty(goodsId, next), setQtyLock);
   };
 
+  /** 补图统一入口：预检大小后上传（相册选取与拍照共用） */
+  const uploadFromAsset = async (asset: ImagePicker.ImagePickerAsset) => {
+    // 预检大小：超出 10MB 直接拦截（fileSize 缺失时经 FileSystem 补查）
+    let size = asset.fileSize ?? 0;
+    if (!size) {
+      const info = await FileSystem.getInfoAsync(asset.uri);
+      size = 'size' in info ? info.size : 0;
+    }
+    if (size > MAX_UPLOAD_BYTES) {
+      setError('图片超过 10MB 上限，请压缩后再选');
+      return;
+    }
+    const ext = asset.mimeType?.includes('png') ? 'png' : 'jpg';
+    const bytes = new Uint8Array(decode(asset.base64 ?? ''));
+    if (bytes.length === 0) return;
+    runAction(() => addGoodsPic(goodsId, bytes, ext), setUploading);
+  };
+
   const handlePickImage = async () => {
     if (uploading) return;
     // Android 需显式申请相册权限（iOS 会自动弹窗，这里统一先请求）
@@ -112,21 +130,23 @@ export default function GoodsDetailScreen() {
       base64: true,
     });
     if (result.canceled) return;
-    const asset = result.assets[0];
-    if (!asset.base64) return;
-    // 预检大小：超出 10MB 直接拦截（fileSize 缺失时经 FileSystem 补查）
-    let size = asset.fileSize ?? 0;
-    if (!size) {
-      const info = await FileSystem.getInfoAsync(asset.uri);
-      size = 'size' in info ? info.size : 0;
-    }
-    if (size > MAX_UPLOAD_BYTES) {
-      setError('图片超过 10MB 上限，请压缩后再选');
+    await uploadFromAsset(result.assets[0]);
+  };
+
+  const handleTakePhoto = async () => {
+    if (uploading) return;
+    // 拍照需显式申请相机权限
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      setError('未获得相机权限，请在系统设置中开启');
       return;
     }
-    const ext = asset.mimeType?.includes('png') ? 'png' : 'jpg';
-    const bytes = new Uint8Array(decode(asset.base64));
-    runAction(() => addGoodsPic(goodsId, bytes, ext), setUploading);
+    const result = await ImagePicker.launchCameraAsync({
+      quality: 0.8,
+      base64: true,
+    });
+    if (result.canceled) return;
+    await uploadFromAsset(result.assets[0]);
   };
 
   if (loading) {
@@ -249,16 +269,24 @@ export default function GoodsDetailScreen() {
             </View>
             <View style={[styles.manageRow, styles.manageRowBorder, { borderColor: '#8884' }]}>
               <ThemedText>补充图片</ThemedText>
-              <Pressable
-                style={[styles.uploadButton, { backgroundColor: palette.tint }, uploading && styles.stepDisabled]}
-                disabled={uploading}
-                onPress={handlePickImage}>
-                {uploading ? (
-                  <ActivityIndicator color="#fff" size="small" />
-                ) : (
-                  <Text style={styles.uploadText}>从相册选取</Text>
-                )}
-              </Pressable>
+              <View style={styles.uploadRow}>
+                <Pressable
+                  style={[styles.uploadButton, { backgroundColor: palette.tint }, uploading && styles.stepDisabled]}
+                  disabled={uploading}
+                  onPress={handlePickImage}>
+                  {uploading ? (
+                    <ActivityIndicator color="#fff" size="small" />
+                  ) : (
+                    <Text style={styles.uploadText}>从相册选取</Text>
+                  )}
+                </Pressable>
+                <Pressable
+                  style={[styles.uploadButton, { backgroundColor: palette.tint }, uploading && styles.stepDisabled]}
+                  disabled={uploading}
+                  onPress={handleTakePhoto}>
+                  <Text style={styles.uploadText}>拍照上传</Text>
+                </Pressable>
+              </View>
             </View>
           </View>
 
@@ -385,6 +413,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     minWidth: 28,
     textAlign: 'center',
+  },
+  uploadRow: {
+    flexDirection: 'row',
+    gap: 8,
   },
   uploadButton: {
     borderRadius: 8,
