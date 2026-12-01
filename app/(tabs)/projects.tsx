@@ -54,27 +54,18 @@ export default function ProjectsScreen() {
   const renderItem = ({ item }: { item: ProjectListItem }) => {
     const avatar = item.avatar ? avatarUrls[item.avatar] : undefined;
     return (
-      <Pressable
-        style={[styles.row, { backgroundColor: palette.background }]}
-        onPress={() => router.push(`/project/${item.id}`)}>
+      <Pressable style={styles.cell} onPress={() => router.push(`/project/${item.id}`)}>
         {avatar ? (
-          <Image source={{ uri: avatar }} style={styles.avatar} contentFit="cover" />
+          <Image source={{ uri: avatar }} style={styles.portrait} contentFit="cover" />
         ) : (
-          <View style={[styles.avatar, styles.avatarEmpty]}>
-            <Ionicons name="videocam-outline" size={24} color={palette.icon} />
+          <View style={[styles.portrait, styles.portraitEmpty, { backgroundColor: '#00000018' }]}>
+            <Ionicons name="videocam-outline" size={32} color={palette.icon} />
           </View>
         )}
-        <View style={styles.rowInfo}>
-          <ThemedText numberOfLines={1} style={styles.name}>
-            {item.name}
-          </ThemedText>
-          <ThemedText numberOfLines={1} style={styles.sub}>
-            {item.intro && item.intro.length > 0 ? item.intro : '暂无简介'}
-          </ThemedText>
-        </View>
-        <View style={[styles.countBadge, { backgroundColor: palette.tint }]}>
-          <Text style={styles.countText}>{item.characterCount} 人</Text>
-        </View>
+        <ThemedText numberOfLines={1} style={styles.name}>
+          {item.name}
+        </ThemedText>
+        <ThemedText style={styles.sub}>{item.characterCount} 位关联人物</ThemedText>
       </Pressable>
     );
   };
@@ -104,6 +95,8 @@ export default function ProjectsScreen() {
         data={items}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
+        numColumns={2}
+        columnWrapperStyle={styles.column}
         contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl
@@ -135,50 +128,34 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   listContent: {
-    padding: 8,
-    gap: 8,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 10,
     padding: 10,
+    gap: 14,
+  },
+  column: {
     gap: 10,
-    elevation: 1,
   },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 8,
+  cell: {
+    flex: 1,
   },
-  avatarEmpty: {
+  portrait: {
+    width: '100%',
+    aspectRatio: 3 / 4,
+    borderRadius: 12,
+  },
+  portraitEmpty: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#00000010',
-  },
-  rowInfo: {
-    flex: 1,
-    gap: 2,
   },
   name: {
-    fontSize: 15,
-    lineHeight: 21,
+    fontSize: 14,
+    lineHeight: 20,
     fontWeight: '600',
+    marginTop: 6,
   },
   sub: {
     fontSize: 12,
     lineHeight: 17,
-    opacity: 0.6,
-  },
-  countBadge: {
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  countText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600',
+    opacity: 0.55,
   },
   errorText: {
     color: '#d9534f',
