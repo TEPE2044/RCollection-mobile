@@ -12,6 +12,8 @@ import {
   View,
 } from 'react-native';
 
+import { PLACEHOLDER_GOODS, PLACEHOLDER_PORTRAIT } from '@/components/placeholders';
+import { StateView } from '@/components/StateView';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -134,17 +136,13 @@ export default function SearchScreen() {
           <ActivityIndicator size="large" color={palette.tint} />
         </ThemedView>
       ) : error.length > 0 ? (
-        <ThemedView style={styles.center}>
-          <ThemedText style={styles.errorText}>{error}</ThemedText>
-        </ThemedView>
+        <StateView text={error} tone="error" />
       ) : !query ? (
         <ThemedView style={styles.center}>
           <ThemedText style={styles.hintText}>输入关键词，同时搜索周边、人物与作品</ThemedText>
         </ThemedView>
       ) : !hasResults ? (
-        <ThemedView style={styles.center}>
-          <ThemedText style={styles.hintText}>没有匹配的结果</ThemedText>
-        </ThemedView>
+        <StateView text="没有匹配的结果" />
       ) : (
         <ScrollView
           contentContainerStyle={styles.content}
@@ -165,7 +163,7 @@ export default function SearchScreen() {
                       style={[styles.goodsCell, cellWidth ? { width: cellWidth } : null]}
                       onPress={() => router.push(`/goods/${item.id}`)}>
                       <Image
-                        source={cover ? { uri: cover } : require('@/assets/images/placeholder-goods.jpg')}
+                        source={cover ? { uri: cover } : PLACEHOLDER_GOODS}
                         style={styles.goodsCover}
                         contentFit="cover"
                       />
@@ -196,7 +194,7 @@ export default function SearchScreen() {
                       style={[styles.portraitCell, cellWidth ? { width: cellWidth } : null]}
                       onPress={() => router.push(`/c/${item.id}`)}>
                       <Image
-                        source={avatar ? { uri: avatar } : require('@/assets/images/placeholder-portrait.jpg')}
+                        source={avatar ? { uri: avatar } : PLACEHOLDER_PORTRAIT}
                         style={styles.portraitCover}
                         contentFit="cover"
                       />
@@ -226,7 +224,7 @@ export default function SearchScreen() {
                       style={[styles.portraitCell, cellWidth ? { width: cellWidth } : null]}
                       onPress={() => router.push(`/p/${item.id}`)}>
                       <Image
-                        source={avatar ? { uri: avatar } : require('@/assets/images/placeholder-portrait.jpg')}
+                        source={avatar ? { uri: avatar } : PLACEHOLDER_PORTRAIT}
                         style={styles.portraitCover}
                         contentFit="cover"
                       />
@@ -279,10 +277,6 @@ const styles = StyleSheet.create({
   },
   hintText: {
     opacity: 0.5,
-    textAlign: 'center',
-  },
-  errorText: {
-    color: '#d9534f',
     textAlign: 'center',
   },
   content: {
