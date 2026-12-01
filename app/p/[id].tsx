@@ -93,7 +93,7 @@ export default function ProjectDetailScreen() {
         />
 
         <View style={styles.body}>
-          {project.intro && <ThemedText style={styles.detailText}>{project.intro}</ThemedText>}
+          {project.intro ? <ThemedText style={styles.detailText}>{project.intro}</ThemedText> : null}
           <ThemedText style={styles.sectionTitle}>周边合集 {goods.length} 件</ThemedText>
           <GoodsGrid goods={goods} urlMap={urlMap} emptyText="还没有该作品的周边" />
         </View>

@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { decode } from 'base64-arraybuffer';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -51,7 +51,6 @@ export default function GoodsDetailScreen() {
   const [haveLock, setHaveLock] = useState(false);
   const [qtyLock, setQtyLock] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const qtyLockRef = useRef(false);
 
   const load = useCallback(async () => {
     try {
@@ -96,12 +95,17 @@ export default function GoodsDetailScreen() {
     const next = detail.qty + delta;
     if (next < 1) return;
     setQtyLock(true);
-    qtyLockRef.current = true;
     runAction(() => setGoodsQty(goodsId, next), setQtyLock);
   };
 
   const handlePickImage = async () => {
     if (uploading) return;
+    // Android 需显式申请相册权限（iOS 会自动弹窗，这里统一先请求）
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setError('未获得相册访问权限，请在系统设置中开启');
+      return;
+    }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 0.8,
@@ -207,7 +211,7 @@ export default function GoodsDetailScreen() {
               ))}
             </View>
           )}
-          {detail.memo && <ThemedText style={styles.memo}>{detail.memo}</ThemedText>}
+          {detail.memo ? <ThemedText style={styles.memo}>{detail.memo}</ThemedText> : null}
 
           {/* 轻管理区：拥有状态 / 数量 / 补图 */}
           <View style={[styles.manageCard, { borderColor: '#8884' }]}>

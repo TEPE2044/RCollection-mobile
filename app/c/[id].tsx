@@ -93,7 +93,7 @@ export default function CharacterDetailScreen() {
         />
 
         <View style={styles.body}>
-          {char.detail && <ThemedText style={styles.detailText}>{char.detail}</ThemedText>}
+          {char.detail ? <ThemedText style={styles.detailText}>{char.detail}</ThemedText> : null}
           <ThemedText style={styles.sectionTitle}>周边合集 {goods.length} 件</ThemedText>
           <GoodsGrid goods={goods} urlMap={urlMap} emptyText="还没有该人物的周边" />
         </View>
