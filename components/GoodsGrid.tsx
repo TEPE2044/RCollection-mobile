@@ -1,8 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
-import { FlatList } from 'react-native-gesture-handler';
+import { FlatList, Pressable, StyleSheet } from 'react-native';
 
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
 import { ThemedText } from '@/components/themed-text';
