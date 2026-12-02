@@ -6,7 +6,6 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
-  ScrollView,
   Text,
   View,
 } from 'react-native';
@@ -17,7 +16,6 @@ import { TopSearchBar } from '@/components/TopSearchBar';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { listCharacters, type CharacterListItem } from '@/lib/api/character';
-import { listProjectOptions, type ProjectOption } from '@/lib/api/project';
 import { signedUrls } from '@/lib/api/storage';
 import { toApiError } from '@/lib/supabase';
 
@@ -31,14 +29,9 @@ export default function CharactersScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
-  // 作品筛选：选项来自 listProjectOptions；selectedProject 为 undefined 表示全部作品
-  const [projectOptions, setProjectOptions] = useState<ProjectOption[]>([]);
-  const [optionsReady, setOptionsReady] = useState(false);
-  const [selectedProject, setSelectedProject] = useState<number | undefined>(undefined);
-
   const load = useCallback(async () => {
     try {
-      const rows = await listCharacters('', selectedProject);
+      const rows = await listCharacters('');
       const paths = rows
         .map((r) => r.avatar)
         .filter((p): p is string => p !== null);
@@ -51,21 +44,11 @@ export default function CharactersScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [selectedProject]);
+  }, []);
 
   useEffect(() => {
     load();
   }, [load]);
-
-  // 作品筛选选项：拉取失败时静默降级（不渲染 chips 行），人物列表照常
-  useEffect(() => {
-    listProjectOptions()
-      .then((rows) => {
-        setProjectOptions(rows);
-        setOptionsReady(true);
-      })
-      .catch(() => setOptionsReady(false));
-  }, []);
 
   // 人物卡片：3:4 肖像，格子 w-1/2 + 5px 内距组成 10px 间隙，末行单元素天然保持半宽
   const renderItem = ({ item }: { item: CharacterListItem }) => {
@@ -111,50 +94,6 @@ export default function CharactersScreen() {
   return (
     <View className="flex-1 bg-background">
       <TopSearchBar />
-      {/* 作品筛选 chips：单行横滑展示局部（作品多时不撑爆版面），选项拉取失败时不渲染；
-          点击已选中的 chip 可取消筛选，全部作品 chip 等价于清空筛选 */}
-      {optionsReady && projectOptions.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          className="flex-grow-0"
-          contentContainerClassName="items-start gap-2 px-3 pb-2">
-          <Pressable
-            className={
-              selectedProject === undefined
-                ? 'rounded-full bg-tint px-3.5 py-1.5'
-                : 'rounded-full bg-chip px-3.5 py-1.5'
-            }
-            onPress={() => setSelectedProject(undefined)}>
-            <Text
-              className={
-                selectedProject === undefined
-                  ? 'text-[13px] leading-[18px] font-medium text-white'
-                  : 'text-[13px] leading-[18px] font-medium text-ink'
-              }>
-              全部作品
-            </Text>
-          </Pressable>
-          {projectOptions.map((p) => {
-            const selected = selectedProject === p.id;
-            return (
-              <Pressable
-                key={p.id}
-                className={selected ? 'rounded-full bg-tint px-3.5 py-1.5' : 'rounded-full bg-chip px-3.5 py-1.5'}
-                onPress={() => setSelectedProject((prev) => (prev === p.id ? undefined : p.id))}>
-                <Text
-                  className={
-                    selected
-                      ? 'text-[13px] leading-[18px] font-medium text-white'
-                      : 'text-[13px] leading-[18px] font-medium text-ink'
-                  }>
-                  {p.name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      )}
       <FlatList
         className="flex-1"
         data={items}

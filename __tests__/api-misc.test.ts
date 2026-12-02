@@ -45,7 +45,7 @@ jest.mock('../lib/supabase', () => {
 });
 
 import { getCharacter, listCharacters } from '../lib/api/character';
-import { getProject, listProjectOptions, listProjects } from '../lib/api/project';
+import { getProject, listProjects } from '../lib/api/project';
 import { removePics, signedUrls } from '../lib/api/storage';
 
 const mod = require('../lib/supabase') as any;
@@ -88,30 +88,6 @@ describe('listCharacters', () => {
     await listCharacters('初音');
     expect(mod.supabase.from().ilike).toHaveBeenCalledWith('name', '%初音%');
     expect(mod.supabase.from().order).toHaveBeenCalledWith('name');
-  });
-
-  it('按作品过滤时必须用 !inner 嵌入，否则父行不会被过滤（选了没反应的回归）', async () => {
-    state.queue = [{ data: [], error: null }];
-    await listCharacters('', 5);
-    expect(mod.supabase.from().select).toHaveBeenCalledWith(expect.stringContaining('character_project!inner'));
-  });
-
-  it('未按作品过滤时不使用 !inner（避免误排无关联人物）', async () => {
-    state.queue = [{ data: [], error: null }];
-    await listCharacters();
-    expect(mod.supabase.from().select).not.toHaveBeenCalledWith(expect.stringContaining('!inner'));
-  });
-
-  it('不传 projectId 时不加嵌套过滤', async () => {
-    state.queue = [{ data: [], error: null }];
-    await listCharacters();
-    expect(mod.supabase.from().eq).not.toHaveBeenCalled();
-  });
-
-  it('带 projectId 时按嵌套作品过滤（character_project.pid）', async () => {
-    state.queue = [{ data: [], error: null }];
-    await listCharacters('', 5);
-    expect(mod.supabase.from().eq).toHaveBeenCalledWith('character_project.pid', 5);
   });
 });
 
@@ -164,24 +140,6 @@ describe('listProjects', () => {
       intro: '介绍',
       characterCount: 3,
     });
-  });
-});
-
-describe('listProjectOptions', () => {
-  it('返回 id + name 轻量选项并按名称排序', async () => {
-    state.queue = [{ data: [{ id: 1, name: '作品A' }, { id: 2, name: '作品B' }], error: null }];
-    const rows = await listProjectOptions();
-    expect(rows).toEqual([
-      { id: 1, name: '作品A' },
-      { id: 2, name: '作品B' },
-    ]);
-    expect(mod.supabase.from().order).toHaveBeenCalledWith('name');
-  });
-
-  it('data 为 null 时返回空数组不崩溃', async () => {
-    state.queue = [{ data: null, error: null }];
-    const rows = await listProjectOptions();
-    expect(rows).toEqual([]);
   });
 });
 

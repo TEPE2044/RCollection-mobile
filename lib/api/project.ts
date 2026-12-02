@@ -40,14 +40,6 @@ export async function listProjects(keyword = ''): Promise<ProjectListItem[]> {
   }));
 }
 
-/** 轻量作品选项（人物页筛选 chips 用）：仅 id + name，按名称排序 */
-export type ProjectOption = { id: number; name: string };
-
-export async function listProjectOptions(): Promise<ProjectOption[]> {
-  const data = await run(supabase.from('project').select('id, name').order('name'));
-  return (data as unknown as ProjectOption[]) ?? [];
-}
-
 /** 作品详情：档案卡字段（肖像、名称、简介、关联人物） */
 export async function getProject(id: number): Promise<ProjectDetail> {
   const detail = await run(
