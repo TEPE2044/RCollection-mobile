@@ -1,10 +1,5 @@
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, Text } from 'react-native';
-
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Colors } from '@/constants/theme';
+import { Pressable, Text, View } from 'react-native';
 
 // @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
 const MIRA_404 = require('@/assets/images/mira-404.jpg');
@@ -19,44 +14,22 @@ type Props = {
 
 /** 错误/空态整页展示：Mira 404 插画 + 文案 + 可选重试按钮 */
 export function StateView({ text, tone = 'empty', retry }: Props) {
-  const colorScheme = useColorScheme();
-  const palette = Colors[colorScheme ?? 'light'];
   return (
-    <ThemedView style={styles.wrap}>
-      <Image source={MIRA_404} style={styles.image} contentFit="contain" />
-      <ThemedText style={tone === 'error' ? styles.errorText : undefined}>{text}</ThemedText>
+    <View className="flex-1 items-center justify-center gap-3 bg-background p-4">
+      <Image source={MIRA_404} className="h-[220px] w-[220px]" contentFit="contain" />
+      <Text
+        className={
+          tone === 'error'
+            ? 'text-center text-base leading-6 text-danger'
+            : 'text-center text-base leading-6 text-ink'
+        }>
+        {text}
+      </Text>
       {retry ? (
-        <Pressable style={[styles.retryButton, { backgroundColor: palette.tint }]} onPress={retry}>
-          <Text style={styles.retryText}>重试</Text>
+        <Pressable className="rounded-lg bg-tint px-6 py-2.5" onPress={retry}>
+          <Text className="font-semibold text-white">重试</Text>
         </Pressable>
       ) : null}
-    </ThemedView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    padding: 16,
-  },
-  image: {
-    width: 220,
-    height: 220,
-  },
-  errorText: {
-    color: '#d9534f',
-    textAlign: 'center',
-  },
-  retryButton: {
-    borderRadius: 8,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-  },
-  retryText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-});

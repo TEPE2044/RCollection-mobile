@@ -6,8 +6,6 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
-  ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
@@ -15,8 +13,6 @@ import {
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
 import { StateView } from '@/components/StateView';
 import { TopSearchBar } from '@/components/TopSearchBar';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { fetchGoodsPage, type GoodsCard } from '@/lib/api/goods';
@@ -35,14 +31,12 @@ const HAVE_FILTERS: { key: string; label: string; value: HaveFilter }[] = [
 
 export default function GoodsScreen() {
   const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
   const palette = Colors[colorScheme ?? 'light'];
 
   const [cards, setCards] = useState<GoodsCard[]>([]);
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
-  const [gridW, setGridW] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -90,54 +84,56 @@ export default function GoodsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [haveFilter]);
 
-  // 2 列网格：按实测宽度精确切分，末行单元素不拉伸占满
-  const cellWidth = gridW > 0 ? (gridW - 20 - 10) / 2 : undefined;
-  // 设计稿配色：白卡片（dark 深紫黑）、筛选 chip 浅紫底
-  const cardBg = isDark ? '#1E1B2E' : '#FFFFFF';
-  const chipBg = isDark ? '#1E1B2E' : '#F0EDFA';
-  const codeColor = isDark ? '#9BA1A6' : '#8A85A0';
-  const tagColor = isDark ? '#8F8AA8' : '#9A94B8';
-
+  // 2 列网格：格子 w-1/2 + 5px 内距组成 10px 间隙，末行单元素天然保持半宽不拉伸
   const renderItem = ({ item }: { item: GoodsCard }) => {
     const cover = item.coverPath ? coverUrls[item.coverPath] : undefined;
     return (
-      <Pressable
-        style={[styles.card, cellWidth ? { width: cellWidth } : null, { backgroundColor: cardBg }]}
-        onPress={() => router.push(`/goods/${item.id}`)}>
-        <View style={styles.coverWrap}>
-          <Image
-            source={cover ? { uri: cover } : PLACEHOLDER_GOODS}
-            style={styles.cover}
-            contentFit="cover"
-          />
-          {/* 封面左上角拥有状态 chip：紫底白字 / 灰底白字 */}
-          <View style={[styles.ownBadge, { backgroundColor: item.have ? palette.tint : '#7a7a7a' }]}>
-            <Text style={styles.ownBadgeText}>{item.have ? '已拥有' : '未拥有'}</Text>
+      <View className="w-1/2 p-[5px]">
+        <Pressable
+          className="overflow-hidden rounded-2xl bg-surface"
+          onPress={() => router.push(`/goods/${item.id}`)}>
+          <View>
+            <Image
+              source={cover ? { uri: cover } : PLACEHOLDER_GOODS}
+              className="aspect-square w-full"
+              contentFit="cover"
+            />
+            {/* 封面左上角拥有状态 chip：紫底白字 / 灰底白字 */}
+            <View
+              className={
+                item.have
+                  ? 'absolute left-1.5 top-1.5 rounded-lg bg-owned px-1.5 py-0.5'
+                  : 'absolute left-1.5 top-1.5 rounded-lg bg-unowned px-1.5 py-0.5'
+              }>
+              <Text className="text-[11px] font-semibold leading-[15px] text-white">
+                {item.have ? '已拥有' : '未拥有'}
+              </Text>
+            </View>
           </View>
-        </View>
-        <View style={styles.info}>
-          <ThemedText numberOfLines={1} style={styles.name}>
-            {item.name}
-          </ThemedText>
-          <ThemedText numberOfLines={1} style={[styles.code, { color: codeColor }]}>
-            {item.code}
-            {item.qty > 1 ? ` · ×${item.qty}` : ''}
-          </ThemedText>
-          {item.tagNames.length > 0 && (
-            <ThemedText numberOfLines={1} style={[styles.tags, { color: tagColor }]}>
-              {item.tagNames.join(' / ')}
-            </ThemedText>
-          )}
-        </View>
-      </Pressable>
+          <View className="gap-[3px] p-2.5">
+            <Text numberOfLines={1} className="text-[14px] leading-5 font-bold text-ink">
+              {item.name}
+            </Text>
+            <Text numberOfLines={1} className="text-[12px] leading-[17px] text-code">
+              {item.code}
+              {item.qty > 1 ? ` · ×${item.qty}` : ''}
+            </Text>
+            {item.tagNames.length > 0 && (
+              <Text numberOfLines={1} className="text-[11px] leading-4 text-muted">
+                {item.tagNames.join(' / ')}
+              </Text>
+            )}
+          </View>
+        </Pressable>
+      </View>
     );
   };
 
   if (loading) {
     return (
-      <ThemedView style={styles.center}>
+      <View className="flex-1 items-center justify-center gap-3 bg-background p-4">
         <ActivityIndicator size="large" color={palette.tint} />
-      </ThemedView>
+      </View>
     );
   }
 
@@ -146,34 +142,36 @@ export default function GoodsScreen() {
   }
 
   return (
-    <ThemedView style={styles.flex}>
+    <View className="flex-1 bg-background">
       <TopSearchBar />
       {/* 拥有状态筛选 chips：全部 / 已拥有 / 未拥有 */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.chipsScroll}
-        contentContainerStyle={styles.chipsRow}>
+      <View className="flex-row items-start gap-2 px-3 pb-2">
         {HAVE_FILTERS.map((f) => {
           const selected = haveFilter === f.value;
           return (
             <Pressable
               key={f.key}
-              style={[styles.chip, { backgroundColor: selected ? palette.tint : chipBg }]}
+              className={selected ? 'rounded-full bg-tint px-3.5 py-1.5' : 'rounded-full bg-chip px-3.5 py-1.5'}
               onPress={() => setHaveFilter(f.value)}>
-              <Text style={[styles.chipText, { color: selected ? '#FFFFFF' : palette.text }]}>{f.label}</Text>
+              <Text
+                className={
+                  selected
+                    ? 'text-[13px] leading-[18px] font-medium text-white'
+                    : 'text-[13px] leading-[18px] font-medium text-ink'
+                }>
+                {f.label}
+              </Text>
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
       <FlatList
+        className="flex-1"
         data={cards}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
         numColumns={2}
-        columnWrapperStyle={styles.column}
-        contentContainerStyle={styles.listContent}
-        onLayout={(e) => setGridW(e.nativeEvent.layout.width)}
+        contentContainerClassName="px-[5px] pb-[5px]"
         onEndReached={() => {
           if (hasMore && !loadingMore && !refreshing) load(false);
         }}
@@ -189,118 +187,18 @@ export default function GoodsScreen() {
         ListEmptyComponent={<StateView text="暂无周边数据" />}
         ListFooterComponent={
           loadingMore ? (
-            <ActivityIndicator style={styles.footer} color={palette.tint} />
+            <ActivityIndicator className="py-3" color={palette.tint} />
           ) : !hasMore && cards.length > 0 ? (
-            <ThemedText style={styles.footer}>已加载全部</ThemedText>
+            <Text className="py-3 text-center text-base leading-6 text-ink">已加载全部</Text>
           ) : null
         }
       />
       {/* 局部刷新失败但已有数据时不打断浏览，仅条状提示 */}
       {error.length > 0 && cards.length > 0 && (
-        <View style={styles.errorBar}>
-          <Text style={styles.errorBarText}>{error}</Text>
+        <View className="absolute inset-x-3 bottom-3 rounded-lg bg-danger-bar p-2.5">
+          <Text className="text-center text-[13px] leading-[18px] text-white">{error}</Text>
         </View>
       )}
-    </ThemedView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    padding: 16,
-  },
-  chipsScroll: {
-    // 横向滚动条必须自我收缩：默认会拉伸占满父容器剩余高度，chips 被拉成竖长条
-    flexGrow: 0,
-  },
-  chipsRow: {
-    paddingHorizontal: 12,
-    paddingBottom: 8,
-    gap: 8,
-    alignItems: 'flex-start',
-  },
-  chip: {
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-  },
-  chipText: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '500',
-  },
-  listContent: {
-    padding: 10,
-    paddingTop: 4,
-    gap: 10,
-  },
-  column: {
-    gap: 10,
-  },
-  card: {
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  coverWrap: {
-    position: 'relative',
-  },
-  cover: {
-    width: '100%',
-    aspectRatio: 1,
-  },
-  ownBadge: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    borderRadius: 8,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  ownBadgeText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  info: {
-    padding: 10,
-    gap: 3,
-  },
-  name: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '700',
-  },
-  code: {
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  tags: {
-    fontSize: 11,
-    lineHeight: 16,
-  },
-  footer: {
-    paddingVertical: 12,
-    textAlign: 'center',
-  },
-  errorBar: {
-    position: 'absolute',
-    bottom: 12,
-    left: 12,
-    right: 12,
-    backgroundColor: '#d9534fE6',
-    borderRadius: 8,
-    padding: 10,
-  },
-  errorBarText: {
-    color: '#fff',
-    fontSize: 13,
-    textAlign: 'center',
-  },
-});

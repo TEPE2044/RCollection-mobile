@@ -7,7 +7,6 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
@@ -15,8 +14,6 @@ import {
 import { PLACEHOLDER_PORTRAIT } from '@/components/placeholders';
 import { StateView } from '@/components/StateView';
 import { TopSearchBar } from '@/components/TopSearchBar';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { listCharacters, type CharacterListItem } from '@/lib/api/character';
@@ -26,12 +23,10 @@ import { toApiError } from '@/lib/supabase';
 
 export default function CharactersScreen() {
   const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
   const palette = Colors[colorScheme ?? 'light'];
 
   const [items, setItems] = useState<CharacterListItem[]>([]);
   const [avatarUrls, setAvatarUrls] = useState<Record<string, string>>({});
-  const [gridW, setGridW] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -72,44 +67,40 @@ export default function CharactersScreen() {
       .catch(() => setOptionsReady(false));
   }, []);
 
-  // 2 列网格：按实测宽度精确切分，末行单元素不拉伸占满
-  const cellWidth = gridW > 0 ? (gridW - 20 - 10) / 2 : undefined;
-  // 设计稿配色：白卡片（dark 深紫黑）、筛选 chip 浅紫底、件数徽标浅紫底
-  const cardBg = isDark ? '#1E1B2E' : '#FFFFFF';
-  const chipBg = isDark ? '#1E1B2E' : '#F0EDFA';
-  const badgeBg = isDark ? '#2A2540' : '#F0EDFA';
-
+  // 人物卡片：3:4 肖像，格子 w-1/2 + 5px 内距组成 10px 间隙，末行单元素天然保持半宽
   const renderItem = ({ item }: { item: CharacterListItem }) => {
     const avatar = item.avatar ? avatarUrls[item.avatar] : undefined;
     return (
-      <Pressable
-        style={[styles.cell, cellWidth ? { width: cellWidth } : null]}
-        onPress={() => router.push(`/c/${item.id}`)}>
-        <View style={[styles.card, { backgroundColor: cardBg }]}>
-          <Image
-            source={avatar ? { uri: avatar } : PLACEHOLDER_PORTRAIT}
-            style={styles.portrait}
-            contentFit="cover"
-          />
-          <View style={styles.cardInfo}>
-            <ThemedText numberOfLines={1} style={styles.name}>
-              {item.name}
-            </ThemedText>
-            {/* 件数徽标：浅紫底 + 紫字 */}
-            <View style={[styles.countBadge, { backgroundColor: badgeBg }]}>
-              <Text style={[styles.countBadgeText, { color: palette.tint }]}>{item.goodsCount} 件周边</Text>
+      <View className="w-1/2 p-[5px]">
+        <Pressable onPress={() => router.push(`/c/${item.id}`)}>
+          <View className="overflow-hidden rounded-2xl bg-surface">
+            <Image
+              source={avatar ? { uri: avatar } : PLACEHOLDER_PORTRAIT}
+              className="aspect-[3/4] w-full"
+              contentFit="cover"
+            />
+            <View className="gap-1.5 p-2.5">
+              <Text numberOfLines={1} className="text-[14px] leading-5 font-bold text-ink">
+                {item.name}
+              </Text>
+              {/* 件数徽标：浅紫底 + 紫字 */}
+              <View className="self-start rounded-full bg-badge px-2 py-[3px]">
+                <Text className="text-[11px] leading-[15px] font-semibold text-tint">
+                  {item.goodsCount} 件周边
+                </Text>
+              </View>
             </View>
           </View>
-        </View>
-      </Pressable>
+        </Pressable>
+      </View>
     );
   };
 
   if (loading) {
     return (
-      <ThemedView style={styles.center}>
+      <View className="flex-1 items-center justify-center gap-3 bg-background p-4">
         <ActivityIndicator size="large" color={palette.tint} />
-      </ThemedView>
+      </View>
     );
   }
 
@@ -118,7 +109,7 @@ export default function CharactersScreen() {
   }
 
   return (
-    <ThemedView style={styles.flex}>
+    <View className="flex-1 bg-background">
       <TopSearchBar />
       {/* 作品筛选 chips：单行横滑展示局部（作品多时不撑爆版面），选项拉取失败时不渲染；
           点击已选中的 chip 可取消筛选，全部作品 chip 等价于清空筛选 */}
@@ -126,16 +117,21 @@ export default function CharactersScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={styles.chipsScroll}
-          contentContainerStyle={styles.chipsRow}>
+          className="flex-grow-0"
+          contentContainerClassName="items-start gap-2 px-3 pb-2">
           <Pressable
-            style={[styles.chip, { backgroundColor: selectedProject === undefined ? palette.tint : chipBg }]}
+            className={
+              selectedProject === undefined
+                ? 'rounded-full bg-tint px-3.5 py-1.5'
+                : 'rounded-full bg-chip px-3.5 py-1.5'
+            }
             onPress={() => setSelectedProject(undefined)}>
             <Text
-              style={[
-                styles.chipText,
-                { color: selectedProject === undefined ? '#FFFFFF' : palette.text },
-              ]}>
+              className={
+                selectedProject === undefined
+                  ? 'text-[13px] leading-[18px] font-medium text-white'
+                  : 'text-[13px] leading-[18px] font-medium text-ink'
+              }>
               全部作品
             </Text>
           </Pressable>
@@ -144,22 +140,28 @@ export default function CharactersScreen() {
             return (
               <Pressable
                 key={p.id}
-                style={[styles.chip, { backgroundColor: selected ? palette.tint : chipBg }]}
+                className={selected ? 'rounded-full bg-tint px-3.5 py-1.5' : 'rounded-full bg-chip px-3.5 py-1.5'}
                 onPress={() => setSelectedProject((prev) => (prev === p.id ? undefined : p.id))}>
-                <Text style={[styles.chipText, { color: selected ? '#FFFFFF' : palette.text }]}>{p.name}</Text>
+                <Text
+                  className={
+                    selected
+                      ? 'text-[13px] leading-[18px] font-medium text-white'
+                      : 'text-[13px] leading-[18px] font-medium text-ink'
+                  }>
+                  {p.name}
+                </Text>
               </Pressable>
             );
           })}
         </ScrollView>
       )}
       <FlatList
+        className="flex-1"
         data={items}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
         numColumns={2}
-        columnWrapperStyle={styles.column}
-        contentContainerStyle={styles.listContent}
-        onLayout={(e) => setGridW(e.nativeEvent.layout.width)}
+        contentContainerClassName="px-[5px] pb-[5px]"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -170,78 +172,6 @@ export default function CharactersScreen() {
         }
         ListEmptyComponent={<StateView text="没有匹配的人物" />}
       />
-    </ThemedView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    padding: 16,
-  },
-  chipsScroll: {
-    // 单行横滑：自我收缩避免占满剩余高度
-    flexGrow: 0,
-  },
-  chipsRow: {
-    paddingHorizontal: 12,
-    paddingBottom: 8,
-    gap: 8,
-    alignItems: 'flex-start',
-  },
-  chip: {
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-  },
-  chipText: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '500',
-  },
-  listContent: {
-    padding: 10,
-    paddingTop: 4,
-    gap: 10,
-  },
-  column: {
-    gap: 10,
-  },
-  cell: {
-    // 宽度由 onLayout 实测后精确指定，避免末行单元素被拉伸
-  },
-  card: {
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  portrait: {
-    width: '100%',
-    aspectRatio: 3 / 4,
-  },
-  cardInfo: {
-    padding: 10,
-    gap: 6,
-  },
-  name: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '700',
-  },
-  countBadge: {
-    alignSelf: 'flex-start',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  countBadgeText: {
-    fontSize: 11,
-    lineHeight: 15,
-    fontWeight: '600',
-  },
-});

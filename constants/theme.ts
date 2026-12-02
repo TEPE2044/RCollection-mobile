@@ -1,11 +1,10 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
-
 import { Platform } from 'react-native';
 
-// 主色：设计稿紫色系（dark 模式提亮，保证深底上的可读性）
+/**
+ * 原生 prop 专用色值：RefreshControl / Switch / Ionicons / placeholderTextColor /
+ * tabBarStyle 等原生 prop 无法走 NativeWind className，需要真实色值。
+ * 页面样式一律走 className + global.css 设计令牌，这里的色值必须与 global.css 保持同步。
+ */
 const tintColorLight = '#6C4BE8';
 const tintColorDark = '#A78BFA';
 
@@ -13,18 +12,31 @@ export const Colors = {
   light: {
     text: '#1A1530',
     background: '#F7F6FC',
+    surface: '#FFFFFF',
+    tabBarBg: '#FFFFFF',
     tint: tintColorLight,
     icon: '#9A94B8',
     tabIconDefault: '#9A94B8',
     tabIconSelected: tintColorLight,
+    owned: '#18a058',
+    unowned: '#7a7a7a',
+    trackOff: '#88888855',
+    danger: '#d9534f',
   },
   dark: {
     text: '#ECEDEE',
-    background: '#151718',
+    // 修复暗色色系断裂：页底从中性灰黑统一为深紫黑，与卡片、Tab 栏同色相
+    background: '#17141F',
+    surface: '#1E1B2E',
+    tabBarBg: '#17141F',
     tint: tintColorDark,
     icon: '#9BA1A6',
     tabIconDefault: '#9BA1A6',
     tabIconSelected: tintColorDark,
+    owned: '#18a058',
+    unowned: '#7a7a7a',
+    trackOff: '#88888855',
+    danger: '#d9534f',
   },
 };
 

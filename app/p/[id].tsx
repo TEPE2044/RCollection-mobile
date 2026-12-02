@@ -1,9 +1,8 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { GoodsGrid } from '@/components/GoodsGrid';
 import { HeroHeader } from '@/components/HeroHeader';
 import { StateView } from '@/components/StateView';
@@ -52,9 +51,9 @@ export default function ProjectDetailScreen() {
 
   if (loading) {
     return (
-      <ThemedView style={styles.center}>
+      <View className="flex-1 items-center justify-center gap-3 bg-background p-4">
         <ActivityIndicator size="large" color={palette.tint} />
-      </ThemedView>
+      </View>
     );
   }
 
@@ -76,9 +75,9 @@ export default function ProjectDetailScreen() {
   }
 
   return (
-    <ThemedView style={styles.flex}>
+    <View className="flex-1 bg-background">
       <Stack.Screen options={{ title: project.name, headerTransparent: true }} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerClassName="gap-3 pb-[5px]">
         {/* 大图头部：肖像满铺 + 名称/关联人物叠加 */}
         <HeroHeader
           imageUrl={project.avatar ? urlMap[project.avatar] : undefined}
@@ -86,40 +85,14 @@ export default function ProjectDetailScreen() {
           chips={project.characterNames}
         />
 
-        <View style={styles.body}>
-          {project.intro ? <ThemedText style={styles.detailText}>{project.intro}</ThemedText> : null}
-          <ThemedText style={styles.sectionTitle}>周边合集 {goods.length} 件</ThemedText>
+        <View className="gap-3 p-3">
+          {project.intro ? <Text className="text-[14px] leading-[21px] text-ink">{project.intro}</Text> : null}
+          <Text className="text-[15px] font-semibold text-ink">周边合集 {goods.length} 件</Text>
           <GoodsGrid goods={goods} urlMap={urlMap} emptyText="还没有该作品的周边" />
         </View>
+        {/* 底部安全区：edge-to-edge 下内容尾部不顶进手势条 */}
+        <SafeAreaView edges={['bottom']} />
       </ScrollView>
-    </ThemedView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    padding: 16,
-  },
-  content: {
-    gap: 12,
-  },
-  body: {
-    padding: 12,
-    gap: 12,
-  },
-  detailText: {
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-});

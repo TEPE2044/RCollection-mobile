@@ -6,13 +6,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
 import { supabase, toApiError } from '@/lib/supabase';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
@@ -59,7 +57,7 @@ export default function LoginScreen() {
 
   if (checking) {
     return (
-      <View style={[styles.container, styles.center, { backgroundColor: palette.background }]}>
+      <View className="flex-1 items-center justify-center bg-background">
         <ActivityIndicator size="large" color={palette.tint} />
       </View>
     );
@@ -69,17 +67,17 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: palette.background }]}
+      className="flex-1 bg-background"
       behavior={Platform.OS === 'android' ? undefined : 'padding'}>
-      <View style={styles.form}>
-        <View style={styles.logoRow}>
+      <View className="flex-1 justify-center gap-3 px-8">
+        <View className="flex-row items-center gap-3">
           <Ionicons name="cube-outline" size={40} color={palette.tint} />
-          <ThemedText type="title">RCollection</ThemedText>
+          <Text className="text-[32px] leading-8 font-bold text-ink">RCollection</Text>
         </View>
-        <ThemedText style={styles.subtitle}>周边收藏管理</ThemedText>
+        <Text className="mb-6 text-base leading-6 text-ink">周边收藏管理</Text>
 
         <TextInput
-          style={[styles.input, { borderColor: palette.icon, color: palette.text }]}
+          className="rounded-lg border border-muted px-3.5 py-2.5 text-base text-ink"
           placeholder="邮箱"
           placeholderTextColor={palette.icon}
           keyboardType="email-address"
@@ -89,7 +87,7 @@ export default function LoginScreen() {
           onChangeText={setEmail}
         />
         <TextInput
-          style={[styles.input, { borderColor: palette.icon, color: palette.text }]}
+          className="rounded-lg border border-muted px-3.5 py-2.5 text-base text-ink"
           placeholder="密码"
           placeholderTextColor={palette.icon}
           secureTextEntry
@@ -98,70 +96,23 @@ export default function LoginScreen() {
           onChangeText={setPassword}
         />
 
-        {error.length > 0 && <Text style={styles.errorText}>{error}</Text>}
+        {error.length > 0 && <Text className="text-[14px] leading-5 text-danger">{error}</Text>}
 
         <Pressable
-          style={[styles.button, { backgroundColor: palette.tint }, !canSubmit && styles.buttonDisabled]}
+          className={
+            canSubmit
+              ? 'mt-2 items-center justify-center rounded-lg bg-tint py-3.5'
+              : 'mt-2 items-center justify-center rounded-lg bg-tint py-3.5 opacity-50'
+          }
           disabled={!canSubmit}
           onPress={handleLogin}>
           {submitting ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.buttonText}>登录</Text>
+            <Text className="text-base font-semibold text-white">登录</Text>
           )}
         </Pressable>
       </View>
     </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  center: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  form: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-    gap: 12,
-  },
-  logoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  subtitle: {
-    marginBottom: 24,
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 16,
-  },
-  errorText: {
-    color: '#d9534f',
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  button: {
-    borderRadius: 8,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-});

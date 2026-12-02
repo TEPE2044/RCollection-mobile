@@ -26,7 +26,7 @@ export default function TabLayout() {
 
   if (checking) {
     return (
-      <View style={styles.center}>
+      <View className="flex-1 items-center justify-center bg-background">
         <ActivityIndicator size="large" color={palette.tint} />
       </View>
     );
@@ -42,9 +42,9 @@ export default function TabLayout() {
         tabBarActiveTintColor: palette.tint,
         headerShown: false,
         tabBarButton: HapticTab,
-        // Tab 栏：白底（dark 深紫黑），去掉顶部阴影线/上边框
+        // Tab 栏为 React Navigation 原生 prop，无法走 className：白底（dark 深紫黑），无顶部阴影线
         tabBarStyle: {
-          backgroundColor: colorScheme === 'dark' ? '#17141F' : '#FFFFFF',
+          backgroundColor: palette.tabBarBg,
           borderTopColor: 'transparent',
         },
       }}>
@@ -81,11 +81,3 @@ export default function TabLayout() {
     </Tabs>
   );
 }
-
-const styles = {
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-} as const;

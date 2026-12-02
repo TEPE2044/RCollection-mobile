@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * 设计令牌（唯一色值真源，className 全部从这里取色）。
+ * constants/theme.ts 只保留原生 prop（RefreshControl / Switch / Ionicons /
+ * placeholderTextColor / tabBarStyle）无法走 className 的同一套色值，两处必须同步。
+ */
+:root {
+  --color-background: #f7f6fc;
+  --color-surface: #ffffff;
+  --color-chip: #f0edfa;
+  --color-badge: #f0edfa;
+  --color-badge-strong: #e4e1f0;
+  --color-tint: #6c4be8;
+  --color-ink: #1a1530;
+  --color-muted: #9a94b8;
+  --color-code: #8a85a0;
+  --color-line: rgba(136, 136, 136, 0.27);
+  --color-danger: #d9534f;
+  --color-danger-bar: #d9534fe6;
+  --color-owned: #18a058;
+  --color-unowned: #7a7a7a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* 修复暗色色系断裂：页底从中性灰黑统一为深紫黑，与卡片、Tab 栏同色相 */
+    --color-background: #17141f;
+    --color-surface: #1e1b2e;
+    --color-chip: #1e1b2e;
+    --color-badge: #2a2540;
+    --color-badge-strong: #2a2540;
+    --color-tint: #a78bfa;
+    --color-ink: #eceded;
+    --color-muted: #9ba1a6;
+    --color-code: #9ba1a6;
+    --color-line: rgba(136, 136, 136, 0.27);
+    --color-danger: #d9534f;
+    --color-danger-bar: #d9534fe6;
+    --color-owned: #18a058;
+    --color-unowned: #7a7a7a;
+  }
+}
