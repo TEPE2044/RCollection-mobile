@@ -46,6 +46,7 @@ jest.mock('../lib/supabase', () => {
 
 import { getCharacter, listCharacters } from '../lib/api/character';
 import { getProject, listProjects } from '../lib/api/project';
+import { fetchMascotGallery } from '../lib/api/mascot';
 import { removePics, signedUrls } from '../lib/api/storage';
 
 const mod = require('../lib/supabase') as any;
@@ -192,5 +193,40 @@ describe('removePics', () => {
     state.queue = [{ data: null, error: null }];
     await removePics(['a.jpg']);
     expect(mod.supabase.storage.from('pics').remove).toHaveBeenCalledWith(['a.jpg']);
+  });
+});
+
+describe('fetchMascotGallery', () => {
+  it('按 created_at 倒序拉取并批量签名 URL', async () => {
+    state.queue = [
+      {
+        data: [
+          { id: 2, path: 'mascot/b.jpg', title: '夏装', pic_date: '2026-12-01', created_at: '2026-12-02T01:00:00Z', updated_at: '2026-12-02T01:00:00Z' },
+          { id: 1, path: 'mascot/a.jpg', title: null, pic_date: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' },
+        ],
+        error: null,
+      },
+      {
+        data: [
+          { path: 'mascot/b.jpg', signedUrl: 'https://signed/b' },
+          { path: 'mascot/a.jpg', signedUrl: 'https://signed/a' },
+        ],
+        error: null,
+      },
+    ];
+    const list = await fetchMascotGallery();
+    expect(mod.supabase.from).toHaveBeenCalledWith('mascot_pic');
+    expect(mod.supabase.from().order).toHaveBeenCalledWith('created_at', { ascending: false });
+    expect(list[0].url).toBe('https://signed/b');
+    expect(list[0].title).toBe('夏装');
+    expect(list[1].url).toBe('https://signed/a');
+    expect(list[1].title).toBeNull();
+  });
+
+  it('空表直接返回空数组，不发起签名请求', async () => {
+    state.queue = [{ data: [], error: null }];
+    const list = await fetchMascotGallery();
+    expect(list).toEqual([]);
+    expect(mod.supabase.storage.from('pics').createSignedUrls).not.toHaveBeenCalled();
   });
 });

@@ -21,6 +21,7 @@ export default function RootLayout() {
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="login" options={{ headerShown: false }} />
+          <Stack.Screen name="mascot" options={{ title: '星遥的更衣室' }} />
         </Stack>
         <StatusBar style="auto" />
       </ThemeProvider>

@@ -15,6 +15,7 @@ import type { User } from '@supabase/supabase-js';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { fetchProfileStats, type ProfileStats } from '@/lib/api/profile';
+import { fetchMascotGallery } from '@/lib/api/mascot';
 import { supabase, toApiError } from '@/lib/supabase';
 
 // 看板娘图库：每季一个图池，进页面时从当季池里随机选一张（3~5 春 / 6~8 夏 / 9~11 秋 / 12~2 冬）
@@ -63,8 +64,25 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
-  // 看板娘横幅：进页面时选定一张，重渲染不换图
+  // 看板娘横幅：优先远端更衣室随机一张，失败/为空时降级到本地四季图池
   const [mascotImage] = useState(() => mascotSource());
+  const [remoteBanner, setRemoteBanner] = useState<string | null>(null);
+  const [galleryCount, setGalleryCount] = useState<number | null>(null);
+
+  // 更衣室远端图：横幅是装饰位，失败静默降级，不弹错误
+  const loadMascot = useCallback(async () => {
+    try {
+      const list = await fetchMascotGallery();
+      setGalleryCount(list.length);
+      const withUrl = list.filter((r) => r.url);
+      if (withUrl.length) {
+        const pick = withUrl[Math.floor(Math.random() * withUrl.length)];
+        setRemoteBanner(pick.url);
+      }
+    } catch {
+      // 静默：保留本地图池
+    }
+  }, []);
 
   // 收藏档案统计：独立加载，失败可单独重试
   const [stats, setStats] = useState<ProfileStats | null>(null);
@@ -89,7 +107,8 @@ export default function ProfileScreen() {
       setLoading(false);
     });
     loadStats();
-  }, [loadStats]);
+    loadMascot();
+  }, [loadStats, loadMascot]);
 
   const handleLogout = async () => {
     // 防重锁：登出中禁止重复触发；失败时解锁允许重试
@@ -186,13 +205,34 @@ export default function ProfileScreen() {
             )}
           </View>
 
-          {/* 四季看板娘横幅：左侧文案 + 右侧当季图 */}
+          {/* 四季看板娘横幅：左侧文案 + 右侧当季图（远端更衣室优先，本地池兜底） */}
           <View className="flex-row items-center gap-3 rounded-2xl bg-chip p-3">
             <View className="flex-1">
               <Text className="text-base leading-[22px] font-bold text-ink">今天也要快乐收集</Text>
             </View>
-            <Image source={mascotImage} className="h-24 w-[110px] rounded-xl" contentFit="cover" contentPosition="top" />
+            <Image
+              source={remoteBanner ? { uri: remoteBanner } : mascotImage}
+              className="h-24 w-[110px] rounded-xl"
+              contentFit="cover"
+              contentPosition="top"
+            />
           </View>
+
+          {/* 星遥的更衣室入口：画廊页（远端 mascot_pic 只读同步） */}
+          <Pressable
+            className="flex-row items-center gap-3 rounded-2xl bg-surface p-3.5"
+            onPress={() => router.push('/mascot')}>
+            <View className="h-11 w-11 items-center justify-center rounded-xl bg-badge-strong">
+              <Ionicons name="images" size={22} color={palette.tint} />
+            </View>
+            <View className="min-w-0 flex-1">
+              <Text className="text-[15px] leading-[21px] font-semibold text-ink">星遥的更衣室</Text>
+              <Text className="text-[12px] leading-4 text-muted">
+                {galleryCount === null ? '去看看星遥的新装' : `星遥有 ${galleryCount} 套装扮`}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={palette.icon} />
+          </Pressable>
         </ScrollView>
       </SafeAreaView>
     </View>
