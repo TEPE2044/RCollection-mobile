@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { Pressable, Text, View } from 'react-native';
 
+// 空态与格子占位共用同一张“整理中”插画 mira-placeholder，错误态单独用 mira-error
 // @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
-const MIRA_EMPTY = require('@/assets/images/mira-empty.jpg');
+const MIRA_EMPTY = require('@/assets/images/mira-placeholder.jpeg');
 // @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
 const MIRA_ERROR = require('@/assets/images/mira-error.jpg');
 
