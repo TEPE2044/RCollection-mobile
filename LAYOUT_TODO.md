@@ -57,3 +57,16 @@
 1. NativeWind 接入 + 全量样式改造（顺带完成 2.1、2.2）
 2. 人物页筛选 tab 删除（1.2）
 3. 网格骨架屏（2.3）
+
+## 五、执行状态（2026-12-02 完成）
+
+- [x] 1. NativeWind 4.2.7 + tailwindcss 3.4.19 精确锁版接入；全部屏幕/组件改 className，
+      全仓仅剩 goods 详情画廊页宽一处 `vars()` 动态值（NativeWind 官方动态值机制）。
+      颜色令牌集中于 global.css（明暗随系统切换）；constants/theme.ts 仅保留原生 prop
+      （RefreshControl / Switch / Ionicons / placeholderTextColor / tabBarStyle）所需色值。
+      详情页与搜索页补底部安全区；暗色页底统一为深紫黑 #17141F。
+- [x] 2. 人物页作品筛选行删除，listCharacters 的 projectId 参数与 listProjectOptions 一并清理。
+- [x] 3. 三个列表页首载改为 GridSkeleton 骨架屏（与内容网格同构，animate-pulse 呼吸）。
+- 网格末行不占满的新实现：格子 w-1/2（或 1/3）+ 5px 内距组成 10px 网格间隙，
+  替代原先 onLayout 实测宽度方案，无测量、无动态样式。
+- 待用户真机验证：NativeWind 与 Expo 54 / Reanimated 4.1 / React Compiler 的运行时兼容性。

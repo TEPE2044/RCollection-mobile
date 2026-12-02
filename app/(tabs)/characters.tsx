@@ -2,7 +2,6 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -10,6 +9,7 @@ import {
   View,
 } from 'react-native';
 
+import { GridSkeleton } from '@/components/GridSkeleton';
 import { PLACEHOLDER_PORTRAIT } from '@/components/placeholders';
 import { StateView } from '@/components/StateView';
 import { TopSearchBar } from '@/components/TopSearchBar';
@@ -80,9 +80,11 @@ export default function CharactersScreen() {
   };
 
   if (loading) {
+    // 首载骨架屏：与内容网格同构，观感优于全屏转圈
     return (
-      <View className="flex-1 items-center justify-center gap-3 bg-background p-4">
-        <ActivityIndicator size="large" color={palette.tint} />
+      <View className="flex-1 bg-background">
+        <TopSearchBar />
+        <GridSkeleton variant="portrait" />
       </View>
     );
   }

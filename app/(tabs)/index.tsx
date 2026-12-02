@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 
+import { GridSkeleton } from '@/components/GridSkeleton';
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
 import { StateView } from '@/components/StateView';
 import { TopSearchBar } from '@/components/TopSearchBar';
@@ -130,9 +131,11 @@ export default function GoodsScreen() {
   };
 
   if (loading) {
+    // 首载骨架屏：与内容网格同构，观感优于全屏转圈
     return (
-      <View className="flex-1 items-center justify-center gap-3 bg-background p-4">
-        <ActivityIndicator size="large" color={palette.tint} />
+      <View className="flex-1 bg-background">
+        <TopSearchBar />
+        <GridSkeleton variant="square" />
       </View>
     );
   }
