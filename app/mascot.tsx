@@ -203,10 +203,22 @@ export default function MascotGalleryScreen() {
           useNativeDriver
           onCancel={() => setViewerOpen(false)}
           onClick={() => setChromeVisible((v) => !v)}
+          renderIndicator={() => (
+            // 库默认页码常驻且不受信息栏显隐控制，覆盖为空；计数在自绘头部里
+            <View />
+          )}
           renderHeader={(currentIndex) =>
             chromeVisible ? (
+              // 库把头部当流式子元素渲染，必须绝对定位悬浮，否则会把图片区往下顶
               <View
-                style={{ paddingTop: insets.top + 8 }}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  zIndex: 10,
+                  paddingTop: insets.top + 8,
+                }}
                 className="flex-row items-center justify-between px-4">
                 <View className="rounded-full bg-black/50 px-3 py-1">
                   <Text className="text-[12px] font-medium text-white">
@@ -233,8 +245,9 @@ export default function MascotGalleryScreen() {
               return <View />;
             }
             return (
+              // 底部是 3 键导航栏覆盖区，insets 在 Modal 窗口里可能拿不到，兜底抬高
               <View
-                style={{ paddingBottom: insets.bottom + 24 }}
+                style={{ paddingBottom: Math.max(insets.bottom, 24) + 24 }}
                 className="items-center px-4">
                 {pic.title ? (
                   <Text className="text-[15px] font-semibold text-white">{pic.title}</Text>
