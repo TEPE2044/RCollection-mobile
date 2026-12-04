@@ -7,28 +7,28 @@
 -- ============ 业务表：anon 只读 ============
 do $$
 begin
-  if not exists (select 1 from pg_policies where tablename = 'goods' and policy_name = 'guest select goods') then
+  if not exists (select 1 from pg_policies where tablename = 'goods' and policyname = 'guest select goods') then
     create policy "guest select goods" on goods for select to anon using (true);
   end if;
-  if not exists (select 1 from pg_policies where tablename = 'character' and policy_name = 'guest select character') then
+  if not exists (select 1 from pg_policies where tablename = 'character' and policyname = 'guest select character') then
     create policy "guest select character" on character for select to anon using (true);
   end if;
-  if not exists (select 1 from pg_policies where tablename = 'project' and policy_name = 'guest select project') then
+  if not exists (select 1 from pg_policies where tablename = 'project' and policyname = 'guest select project') then
     create policy "guest select project" on project for select to anon using (true);
   end if;
-  if not exists (select 1 from pg_policies where tablename = 'tag' and policy_name = 'guest select tag') then
+  if not exists (select 1 from pg_policies where tablename = 'tag' and policyname = 'guest select tag') then
     create policy "guest select tag" on tag for select to anon using (true);
   end if;
-  if not exists (select 1 from pg_policies where tablename = 'goods_pic' and policy_name = 'guest select goods_pic') then
+  if not exists (select 1 from pg_policies where tablename = 'goods_pic' and policyname = 'guest select goods_pic') then
     create policy "guest select goods_pic" on goods_pic for select to anon using (true);
   end if;
-  if not exists (select 1 from pg_policies where tablename = 'goods_tag' and policy_name = 'guest select goods_tag') then
+  if not exists (select 1 from pg_policies where tablename = 'goods_tag' and policyname = 'guest select goods_tag') then
     create policy "guest select goods_tag" on goods_tag for select to anon using (true);
   end if;
-  if not exists (select 1 from pg_policies where tablename = 'goods_character' and policy_name = 'guest select goods_character') then
+  if not exists (select 1 from pg_policies where tablename = 'goods_character' and policyname = 'guest select goods_character') then
     create policy "guest select goods_character" on goods_character for select to anon using (true);
   end if;
-  if not exists (select 1 from pg_policies where tablename = 'character_project' and policy_name = 'guest select character_project') then
+  if not exists (select 1 from pg_policies where tablename = 'character_project' and policyname = 'guest select character_project') then
     create policy "guest select character_project" on character_project for select to anon using (true);
   end if;
 end $$;
@@ -37,7 +37,7 @@ end $$;
 -- createSignedUrls 走 storage.objects 的 select 权限；游客看到的仍是一次性签名地址，不暴露桶内容
 do $$
 begin
-  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policy_name = 'guest read pics') then
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'guest read pics') then
     create policy "guest read pics" on storage.objects for select to anon using (bucket_id = 'pics');
   end if;
 end $$;
