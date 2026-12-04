@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Modal,
   Pressable,
   RefreshControl,
   Text,
@@ -181,9 +182,16 @@ export default function MascotGalleryScreen() {
           </View>
         }
       />
-      {/* 相册查看器：双指捏合/双击缩放、横滑翻页、下滑退出由库内手势处理；
-          单击只切换信息栏显隐，头尾栏随页切换自动接收 currentIndex */}
-      {viewerOpen && viewerPics.length > 0 ? (
+      {/* 相册查看器：库根节点是 flex:1 的普通 View（非绝对定位覆盖层），官方要求包在
+          Modal 里使用——同时获得全屏覆盖（含原生标题栏）与 Android 返回键关闭。
+          缩放/翻页/下滑由库内手势处理；单击只切换信息栏显隐 */}
+      <Modal
+        visible={viewerOpen}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setViewerOpen(false)}>
+        {viewerOpen && viewerPics.length > 0 ? (
         <ImageViewer
           imageUrls={viewerPics.map((p) => ({ url: p.url as string }))}
           index={openIndex}
@@ -241,7 +249,8 @@ export default function MascotGalleryScreen() {
             );
           }}
         />
-      ) : null}
+        ) : null}
+      </Modal>
     </View>
   );
 }
