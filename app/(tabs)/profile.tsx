@@ -69,12 +69,14 @@ export default function ProfileScreen() {
   const [mascotImage] = useState(() => mascotSource());
   const [remoteBanner, setRemoteBanner] = useState<string | null>(null);
   const [galleryCount, setGalleryCount] = useState<number | null>(null);
+  const [seriesCount, setSeriesCount] = useState(0);
 
   // 更衣室远端图：横幅是装饰位，失败静默降级，不弹错误
   const loadMascot = useCallback(async () => {
     try {
       const list = await fetchMascotGallery();
       setGalleryCount(list.length);
+      setSeriesCount(new Set(list.map((r) => r.series).filter(Boolean)).size);
       const withUrl = list.filter((r) => r.url);
       if (withUrl.length) {
         const pick = withUrl[Math.floor(Math.random() * withUrl.length)];
@@ -239,7 +241,11 @@ export default function ProfileScreen() {
             <View className="min-w-0 flex-1">
               <Text className="text-[15px] leading-[21px] font-semibold text-ink">星遥的更衣室</Text>
               <Text className="text-[12px] leading-4 text-muted">
-                {galleryCount === null ? '去看看星遥的新装' : `星遥有 ${galleryCount} 套装扮`}
+                {galleryCount === null
+                  ? '去看看星遥的新装'
+                  : seriesCount > 0
+                    ? `星遥有 ${galleryCount} 套装扮 · ${seriesCount} 个合集`
+                    : `星遥有 ${galleryCount} 套装扮`}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={palette.icon} />
