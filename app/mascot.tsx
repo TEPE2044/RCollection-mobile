@@ -1,17 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import ImageViewer from 'react-native-image-zoom-viewer';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
-  ScrollView,
   Text,
   View,
-  useWindowDimensions,
 } from 'react-native';
-import { vars } from 'nativewind';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
@@ -54,33 +53,27 @@ function buildGalleryItems(groups: MascotSeriesGroup[]): GalleryItem[] {
 export default function MascotGalleryScreen() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
-  const { width } = useWindowDimensions();
 
   const [items, setItems] = useState<MascotPicView[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  // 相册查看：viewerOpen 控制显隐；openIndex 记打开时定位页（不随滑动变），
-  // pageIndex 跟随滑动实时更新。两者分离，避免滑动途中 effect scrollTo 打断手势
+  // 相册查看（react-native-image-zoom-viewer）：viewerOpen 控制挂载；openIndex 只在
+  // 打开时传入（index prop 变化会重置组件，滑动期间不能动）；chromeVisible 由单击切换，
+  // 控制页码/关闭/图片信息三块 UI 显隐，缩放/翻页/下滑全部交给库内手势
   const [viewerOpen, setViewerOpen] = useState(false);
   const [openIndex, setOpenIndex] = useState(0);
-  const [pageIndex, setPageIndex] = useState(0);
-  const pagerRef = useRef<ScrollView>(null);
+  const [chromeVisible, setChromeVisible] = useState(true);
+  const insets = useSafeAreaInsets();
 
-  // 展示顺序：groupMascotBySeries 的组序即相册页序
+  // 展示顺序：groupMascotBySeries 的组序即相册页序；签发失败的图进不了相册
   const ordered = useMemo(() => groupMascotBySeries(items).flatMap((g) => g.pics), [items]);
-  const current = ordered[pageIndex];
-
-  // 打开/旋屏时定位到目标页
-  useEffect(() => {
-    if (viewerOpen) {
-      pagerRef.current?.scrollTo({ x: openIndex * width, animated: false });
-    }
-  }, [viewerOpen, openIndex, width]);
+  const viewerPics = useMemo(() => ordered.filter((p) => p.url), [ordered]);
 
   const openViewer = (index: number) => {
+    if (index < 0) return;
     setOpenIndex(index);
-    setPageIndex(index);
+    setChromeVisible(true);
     setViewerOpen(true);
   };
 
@@ -117,7 +110,7 @@ export default function MascotGalleryScreen() {
           <View key={pic.id} className="w-1/2 p-[5px]">
             <Pressable
               className="overflow-hidden rounded-2xl border border-line bg-surface"
-              onPress={() => openViewer(ordered.findIndex((p) => p.id === pic.id))}>
+              onPress={() => openViewer(viewerPics.findIndex((p) => p.id === pic.id))}>
               <View>
                 {pic.url ? (
                   <Image source={{ uri: pic.url }} className="aspect-[3/4] w-full" contentFit="cover" />
@@ -188,64 +181,66 @@ export default function MascotGalleryScreen() {
           </View>
         }
       />
-      {viewerOpen && current?.url ? (
-        <View className="absolute inset-0 bg-black">
-          {/* 相册翻页：horizontal ScrollView + pagingEnabled，页宽走 vars 注入（同 goods 详情画廊）。
-              关闭点按下沉到每页内部：外层 Pressable 包 ScrollView 会在真机把拖拽吞成点按，一滑就关 */}
-          <ScrollView
-            ref={pagerRef}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            className="h-full"
-            onScroll={(e) => {
-              const page = Math.round(e.nativeEvent.contentOffset.x / width);
-              if (page !== pageIndex) setPageIndex(page);
-            }}
-            scrollEventThrottle={16}>
-            <View style={vars({ '--page-w': `${width}px` })} className="h-full flex-row">
-              {ordered.map((p) => (
+      {/* 相册查看器：双指捏合/双击缩放、横滑翻页、下滑退出由库内手势处理；
+          单击只切换信息栏显隐，头尾栏随页切换自动接收 currentIndex */}
+      {viewerOpen && viewerPics.length > 0 ? (
+        <ImageViewer
+          imageUrls={viewerPics.map((p) => ({ url: p.url as string }))}
+          index={openIndex}
+          show
+          backgroundColor="#000000"
+          enableSwipeDown
+          swipeDownThreshold={80}
+          saveToLocalByLongPress={false}
+          useNativeDriver
+          onCancel={() => setViewerOpen(false)}
+          onClick={() => setChromeVisible((v) => !v)}
+          renderHeader={(currentIndex) =>
+            chromeVisible ? (
+              <View
+                style={{ paddingTop: insets.top + 8 }}
+                className="flex-row items-center justify-between px-4">
+                <View className="rounded-full bg-black/50 px-3 py-1">
+                  <Text className="text-[12px] font-medium text-white">
+                    {(currentIndex ?? 0) + 1} / {viewerPics.length}
+                  </Text>
+                </View>
                 <Pressable
-                  key={p.id}
-                  className="h-full w-[var(--page-w)] items-center justify-center"
+                  className="h-9 w-9 items-center justify-center rounded-full bg-black/50"
                   onPress={() => setViewerOpen(false)}>
-                  {p.url ? (
-                    <Image source={{ uri: p.url }} className="h-full w-full" contentFit="contain" />
-                  ) : (
-                    <View className="h-full w-full items-center justify-center">
-                      <Ionicons name="image-outline" size={40} color="#666666" />
-                    </View>
-                  )}
+                  <Ionicons name="close" size={22} color="#ffffff" />
                 </Pressable>
-              ))}
-            </View>
-          </ScrollView>
-          {/* 页码计数 + 关闭按钮 */}
-          <View className="absolute left-4 top-4 rounded-full bg-black/50 px-3 py-1">
-            <Text className="text-[12px] font-medium text-white">
-              {pageIndex + 1} / {ordered.length}
-            </Text>
-          </View>
-          <Pressable
-            className="absolute right-4 top-4 h-9 w-9 items-center justify-center rounded-full bg-black/50"
-            onPress={() => setViewerOpen(false)}>
-            <Ionicons name="close" size={22} color="#ffffff" />
-          </Pressable>
-          {/* 当前图信息：标题 / 合集 / 日期 */}
-          {(current.title || current.series || current.pic_date) && (
-            <View className="absolute bottom-10 left-4 right-4 items-center">
-              {current.title ? (
-                <Text className="text-[15px] font-semibold text-white">{current.title}</Text>
-              ) : null}
-              {current.series ? (
-                <Text className="mt-1 text-[12px] text-white/70">合集 · {current.series}</Text>
-              ) : null}
-              {current.pic_date ? (
-                <Text className="mt-1 text-[12px] text-white/70">{current.pic_date}</Text>
-              ) : null}
-            </View>
-          )}
-        </View>
+              </View>
+            ) : (
+              <View />
+            )
+          }
+          renderFooter={(currentIndex) => {
+            const pic = viewerPics[currentIndex ?? 0];
+            if (
+              !chromeVisible ||
+              !pic ||
+              (!pic.title && !pic.series && !pic.pic_date)
+            ) {
+              return <View />;
+            }
+            return (
+              <View
+                style={{ paddingBottom: insets.bottom + 24 }}
+                className="items-center px-4">
+                {pic.title ? (
+                  <Text className="text-[15px] font-semibold text-white">{pic.title}</Text>
+                ) : null}
+                {pic.series ? (
+                  <Text className="mt-1 text-[12px] text-white/70">合集 · {pic.series}</Text>
+                ) : null}
+                {pic.pic_date ? (
+                  <Text className="mt-1 text-[12px] text-white/70">{pic.pic_date}</Text>
+                ) : null}
+              </View>
+            );
+          }}
+        />
       ) : null}
     </View>
   );
