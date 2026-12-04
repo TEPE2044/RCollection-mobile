@@ -10,9 +10,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { User } from '@supabase/supabase-js';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useSession } from '@/hooks/use-session';
 import { Colors } from '@/constants/theme';
 import { fetchProfileStats, type ProfileStats } from '@/lib/api/profile';
 import { fetchMascotGallery } from '@/lib/api/mascot';
@@ -60,8 +60,9 @@ export default function ProfileScreen() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
 
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  // 登录态来自全局订阅；游客浏览时本页展示登录引导卡
+  const session = useSession();
+  const user = session?.user ?? null;
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
   // 看板娘横幅：优先远端更衣室随机一张，失败/为空时降级到本地四季图池
@@ -102,10 +103,6 @@ export default function ProfileScreen() {
   }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setUser(data.session?.user ?? null);
-      setLoading(false);
-    });
     loadStats();
     loadMascot();
   }, [loadStats, loadMascot]);
@@ -125,14 +122,6 @@ export default function ProfileScreen() {
     }
   };
 
-  if (loading) {
-    return (
-      <View className="flex-1 items-center justify-center bg-background">
-        <ActivityIndicator size="large" color={palette.tint} />
-      </View>
-    );
-  }
-
   // 头像：取 auth 元数据里的 avatar_url，无则灰底占位
   const metaAvatar = user?.user_metadata?.avatar_url;
   const avatarUrl = typeof metaAvatar === 'string' && metaAvatar.length > 0 ? metaAvatar : null;
@@ -149,61 +138,83 @@ export default function ProfileScreen() {
           <Text className="text-[28px] leading-9 font-bold text-ink">我的收藏</Text>
           <Text className="-mt-1 text-[14px] leading-5 text-muted">你的收藏档案</Text>
 
-          {/* 档案卡：头像 + 登录邮箱 + 退出登录 */}
-          <View className="rounded-2xl bg-surface p-3.5">
-            <View className="flex-row items-center gap-3">
-              {avatarUrl ? (
-                <Image source={{ uri: avatarUrl }} className="h-16 w-16 rounded-full" contentFit="cover" />
-              ) : (
+          {user ? (
+            <>
+              {/* 档案卡：头像 + 登录邮箱 + 退出登录 */}
+              <View className="rounded-2xl bg-surface p-3.5">
+                <View className="flex-row items-center gap-3">
+                  {avatarUrl ? (
+                    <Image source={{ uri: avatarUrl }} className="h-16 w-16 rounded-full" contentFit="cover" />
+                  ) : (
+                    <View className="h-16 w-16 items-center justify-center rounded-full bg-badge-strong">
+                      <Ionicons name="person" size={28} color={palette.icon} />
+                    </View>
+                  )}
+                  <View className="min-w-0 flex-1">
+                    <Text numberOfLines={2} className="text-[15px] leading-[21px] font-semibold text-ink">
+                      {user.email ?? '未知账号'}
+                    </Text>
+                  </View>
+                  <Pressable
+                    className={
+                      signingOut
+                        ? 'items-center justify-center rounded-lg bg-danger px-3 py-2 opacity-50'
+                        : 'items-center justify-center rounded-lg bg-danger px-3 py-2'
+                    }
+                    disabled={signingOut}
+                    onPress={handleLogout}>
+                    {signingOut ? (
+                      <ActivityIndicator color="#fff" size="small" />
+                    ) : (
+                      <Text className="text-[13px] font-semibold text-white">退出登录</Text>
+                    )}
+                  </Pressable>
+                </View>
+                {error.length > 0 && <Text className="mt-2 text-[14px] leading-5 text-danger">{error}</Text>}
+              </View>
+
+              {/* 统计行：已拥有周边 / 未拥有周边 / 收录人物 / 收录作品 */}
+              <View className="rounded-2xl bg-surface p-3.5">
+                {statsLoading ? (
+                  <ActivityIndicator className="py-3" color={palette.tint} />
+                ) : statsError.length > 0 ? (
+                  <View className="items-center gap-3 py-2">
+                    <Text className="text-[14px] leading-5 text-danger">{statsError}</Text>
+                    <Pressable className="rounded-lg bg-tint px-5 py-2" onPress={loadStats}>
+                      <Text className="font-semibold text-white">重试</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View className="flex-row justify-between">
+                    {STAT_ITEMS.map((s) => (
+                      <View key={s.key} className="flex-1 items-center gap-1">
+                        <Text className="text-[22px] leading-7 font-bold text-tint">{stats?.[s.key] ?? 0}</Text>
+                        <Text className="text-[11px] leading-[15px] text-muted">{s.label}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </View>
+            </>
+          ) : (
+            /* 游客浏览：登录引导卡（统计卡同步隐藏，列表页可直接看到总量） */
+            <View className="rounded-2xl bg-surface p-3.5">
+              <View className="flex-row items-center gap-3">
                 <View className="h-16 w-16 items-center justify-center rounded-full bg-badge-strong">
                   <Ionicons name="person" size={28} color={palette.icon} />
                 </View>
-              )}
-              <View className="min-w-0 flex-1">
-                <Text numberOfLines={2} className="text-[15px] leading-[21px] font-semibold text-ink">
-                  {user?.email ?? '未知账号'}
-                </Text>
-              </View>
-              <Pressable
-                className={
-                  signingOut
-                    ? 'items-center justify-center rounded-lg bg-danger px-3 py-2 opacity-50'
-                    : 'items-center justify-center rounded-lg bg-danger px-3 py-2'
-                }
-                disabled={signingOut}
-                onPress={handleLogout}>
-                {signingOut ? (
-                  <ActivityIndicator color="#fff" size="small" />
-                ) : (
-                  <Text className="text-[13px] font-semibold text-white">退出登录</Text>
-                )}
-              </Pressable>
-            </View>
-            {error.length > 0 && <Text className="mt-2 text-[14px] leading-5 text-danger">{error}</Text>}
-          </View>
-
-          {/* 统计行：已拥有周边 / 未拥有周边 / 收录人物 / 收录作品 */}
-          <View className="rounded-2xl bg-surface p-3.5">
-            {statsLoading ? (
-              <ActivityIndicator className="py-3" color={palette.tint} />
-            ) : statsError.length > 0 ? (
-              <View className="items-center gap-3 py-2">
-                <Text className="text-[14px] leading-5 text-danger">{statsError}</Text>
-                <Pressable className="rounded-lg bg-tint px-5 py-2" onPress={loadStats}>
-                  <Text className="font-semibold text-white">重试</Text>
+                <View className="min-w-0 flex-1">
+                  <Text className="text-[15px] leading-[21px] font-semibold text-ink">游客浏览中</Text>
+                  <Text className="text-[13px] leading-[18px] text-muted">登录后可管理收藏档案</Text>
+                </View>
+                <Pressable
+                  className="items-center justify-center rounded-lg bg-tint px-3 py-2"
+                  onPress={() => router.push('/login')}>
+                  <Text className="text-[13px] font-semibold text-white">去登录</Text>
                 </Pressable>
               </View>
-            ) : (
-              <View className="flex-row justify-between">
-                {STAT_ITEMS.map((s) => (
-                  <View key={s.key} className="flex-1 items-center gap-1">
-                    <Text className="text-[22px] leading-7 font-bold text-tint">{stats?.[s.key] ?? 0}</Text>
-                    <Text className="text-[11px] leading-[15px] text-muted">{s.label}</Text>
-                  </View>
-                ))}
-              </View>
-            )}
-          </View>
+            </View>
+          )}
 
           {/* 四季看板娘横幅：左侧文案 + 右侧当季图（远端更衣室优先，本地池兜底） */}
           <View className="flex-row items-center gap-3 rounded-2xl bg-chip p-3">

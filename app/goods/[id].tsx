@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { decode } from 'base64-arraybuffer';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -19,6 +19,7 @@ import { vars } from 'nativewind';
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
 import { StateView } from '@/components/StateView';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useSession } from '@/hooks/use-session';
 import { Colors } from '@/constants/theme';
 import {
   addGoodsPic,
@@ -39,6 +40,9 @@ export default function GoodsDetailScreen() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
   const { width } = useWindowDimensions();
+  // 游客浏览：只读展示，管理动作一律引导去登录
+  const session = useSession();
+  const isGuest = !session;
 
   const [detail, setDetail] = useState<GoodsDetail | null>(null);
   const [picUrls, setPicUrls] = useState<Record<string, string>>({});
@@ -84,12 +88,20 @@ export default function GoodsDetailScreen() {
 
   const handleHaveToggle = (value: boolean) => {
     if (haveLock) return;
+    if (isGuest) {
+      router.push('/login');
+      return;
+    }
     // 开关类操作：请求期间锁定，完成后解锁允许再次切换（与一次性提交按钮的永久锁死语义不同）
     runAction(() => setGoodsHave(goodsId, value), setHaveLock);
   };
 
   const handleQtyChange = (delta: number) => {
     if (qtyLock || !detail) return;
+    if (isGuest) {
+      router.push('/login');
+      return;
+    }
     const next = detail.qty + delta;
     if (next < 1) return;
     setQtyLock(true);
@@ -116,6 +128,10 @@ export default function GoodsDetailScreen() {
 
   const handlePickImage = async () => {
     if (uploading) return;
+    if (isGuest) {
+      router.push('/login');
+      return;
+    }
     // Android 需显式申请相册权限（iOS 会自动弹窗，这里统一先请求）
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
@@ -133,6 +149,10 @@ export default function GoodsDetailScreen() {
 
   const handleTakePhoto = async () => {
     if (uploading) return;
+    if (isGuest) {
+      router.push('/login');
+      return;
+    }
     // 拍照需显式申请相机权限
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
@@ -231,6 +251,11 @@ export default function GoodsDetailScreen() {
             </View>
           )}
           {detail.memo ? <Text className="text-[14px] leading-[21px] text-ink">{detail.memo}</Text> : null}
+
+          {/* 游客提示：管理区按钮点击会引导去登录 */}
+          {isGuest && (
+            <Text className="text-[13px] leading-[18px] text-muted">登录后可管理拥有状态、数量与图片</Text>
+          )}
 
           {/* 轻管理区：拥有状态 / 数量 / 补图 */}
           <View className="mt-2 rounded-[10px] border border-line px-3.5">
