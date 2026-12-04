@@ -112,6 +112,14 @@ export default function LoginScreen() {
             <Text className="text-base font-semibold text-white">登录</Text>
           )}
         </Pressable>
+
+        {/* 游客浏览：不登录也能逛，管理动作在各页面按登录态拦截 */}
+        <Pressable
+          className="items-center justify-center rounded-lg border border-muted py-3.5"
+          onPress={() => router.replace('/(tabs)')}>
+          <Text className="text-base font-semibold text-ink">先逛逛</Text>
+          <Text className="mt-0.5 text-[12px] leading-[16px] text-muted">游客浏览，仅查看不可管理</Text>
+        </Pressable>
       </View>
     </KeyboardAvoidingView>
   );

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Pressable, Text, View } from 'react-native';
 
-// 整页空态用“暂无数据”插画 mira-empty，格子内占位用 mira-placeholder（components/placeholders），错误态单独用 mira-error
+// 空态槽位独立于格子占位：整页空态用 mira-empty（当前暂用 placeholder 图，专属空态插画生成后直接覆盖本文件）
 // @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
 const MIRA_EMPTY = require('@/assets/images/mira-empty.jpg');
 // @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
