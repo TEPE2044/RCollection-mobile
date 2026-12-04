@@ -1,14 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
+  ScrollView,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
+import { vars } from 'nativewind';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
@@ -51,13 +54,26 @@ function buildGalleryItems(groups: MascotSeriesGroup[]): GalleryItem[] {
 export default function MascotGalleryScreen() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
+  const { width } = useWindowDimensions();
 
   const [items, setItems] = useState<MascotPicView[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  // 大图查看：选中的画廊项，点遮罩或关闭按钮退出
-  const [viewer, setViewer] = useState<MascotPicView | null>(null);
+  // 相册查看：按合集顺序排平后的下标，左右滑动连续翻页
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const pagerRef = useRef<ScrollView>(null);
+
+  // 展示顺序：groupMascotBySeries 的组序即相册页序
+  const ordered = useMemo(() => groupMascotBySeries(items).flatMap((g) => g.pics), [items]);
+  const current = viewerIndex !== null ? ordered[viewerIndex] : null;
+
+  // 打开时定位到点击的那张；滑动更新的重定位是同位置 no-op
+  useEffect(() => {
+    if (viewerIndex !== null) {
+      pagerRef.current?.scrollTo({ x: viewerIndex * width, animated: false });
+    }
+  }, [viewerIndex, width]);
 
   const load = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true);
@@ -92,7 +108,9 @@ export default function MascotGalleryScreen() {
           <View key={pic.id} className="w-1/2 p-[5px]">
             <Pressable
               className="overflow-hidden rounded-2xl border border-line bg-surface"
-              onPress={() => setViewer(pic)}>
+              onPress={() =>
+                setViewerIndex(ordered.findIndex((p) => p.id === pic.id))
+              }>
               <View>
                 {pic.url ? (
                   <Image source={{ uri: pic.url }} className="aspect-[3/4] w-full" contentFit="cover" />
@@ -163,26 +181,61 @@ export default function MascotGalleryScreen() {
           </View>
         }
       />
-      {viewer?.url ? (
-        <Pressable className="absolute inset-0 bg-black/90" onPress={() => setViewer(null)}>
-          <Image source={{ uri: viewer.url }} className="h-full w-full" contentFit="contain" />
-          <View className="absolute right-4 top-4 h-9 w-9 items-center justify-center rounded-full bg-black/50">
-            <Ionicons name="close" size={22} color="#ffffff" />
+      {current?.url ? (
+        <View className="absolute inset-0 bg-black">
+          {/* 相册翻页：horizontal ScrollView + pagingEnabled，页宽走 vars 注入（同 goods 详情画廊）。
+              外层 Pressable 只承接点按（滑动被 ScrollView 识别为拖拽），点任意处退出 */}
+          <Pressable className="h-full" onPress={() => setViewerIndex(null)}>
+            <ScrollView
+              ref={pagerRef}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              className="h-full"
+              onMomentumScrollEnd={(e) =>
+                setViewerIndex(Math.round(e.nativeEvent.contentOffset.x / width))
+              }>
+              <View style={vars({ '--page-w': `${width}px` })} className="h-full flex-row">
+                {ordered.map((p) => (
+                  <View key={p.id} className="h-full w-[var(--page-w)] items-center justify-center">
+                    {p.url ? (
+                      <Image source={{ uri: p.url }} className="h-full w-full" contentFit="contain" />
+                    ) : (
+                      <View className="h-full w-full items-center justify-center">
+                        <Ionicons name="image-outline" size={40} color="#666666" />
+                      </View>
+                    )}
+                  </View>
+                ))}
+              </View>
+            </ScrollView>
+          </Pressable>
+          {/* 页码计数 + 关闭按钮 */}
+          <View className="absolute left-4 top-4 rounded-full bg-black/50 px-3 py-1">
+            <Text className="text-[12px] font-medium text-white">
+              {(viewerIndex ?? 0) + 1} / {ordered.length}
+            </Text>
           </View>
-          {(viewer.title || viewer.pic_date || viewer.series) && (
-            <View className="absolute bottom-8 left-4 right-4 items-center">
-              {viewer.title ? (
-                <Text className="text-[15px] font-semibold text-white">{viewer.title}</Text>
+          <Pressable
+            className="absolute right-4 top-4 h-9 w-9 items-center justify-center rounded-full bg-black/50"
+            onPress={() => setViewerIndex(null)}>
+            <Ionicons name="close" size={22} color="#ffffff" />
+          </Pressable>
+          {/* 当前图信息：标题 / 合集 / 日期 */}
+          {(current.title || current.series || current.pic_date) && (
+            <View className="absolute bottom-10 left-4 right-4 items-center">
+              {current.title ? (
+                <Text className="text-[15px] font-semibold text-white">{current.title}</Text>
               ) : null}
-              {viewer.series ? (
-                <Text className="mt-1 text-[12px] text-white/70">合集 · {viewer.series}</Text>
+              {current.series ? (
+                <Text className="mt-1 text-[12px] text-white/70">合集 · {current.series}</Text>
               ) : null}
-              {viewer.pic_date ? (
-                <Text className="mt-1 text-[12px] text-white/70">{viewer.pic_date}</Text>
+              {current.pic_date ? (
+                <Text className="mt-1 text-[12px] text-white/70">{current.pic_date}</Text>
               ) : null}
             </View>
           )}
-        </Pressable>
+        </View>
       ) : null}
     </View>
   );
