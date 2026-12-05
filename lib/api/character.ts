@@ -16,12 +16,13 @@ export type CharacterDetail = {
   projects: { id: number; name: string }[];
 };
 
-/** 人物列表：按名称排序，带关联作品与周边件数（与 Web 端列表口径一致），keyword 按名称模糊匹配 */
+/** 人物列表：按最近更新倒序（新增/编辑/挂新周边自动上浮，见 migration-20261205），keyword 按名称模糊匹配 */
 export async function listCharacters(keyword = ''): Promise<CharacterListItem[]> {
   let query = supabase
     .from('character')
     .select('id, name, avatar, character_project(project(id, name)), goods_character(gid)')
-    .order('name');
+    .order('updated_at', { ascending: false })
+    .order('id', { ascending: false });
   if (keyword) query = query.ilike('name', `%${keyword}%`);
   const data = await run(query);
   const rows = data as unknown as Array<{
