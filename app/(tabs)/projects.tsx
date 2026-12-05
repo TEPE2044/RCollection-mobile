@@ -61,6 +61,7 @@ export default function ProjectsScreen() {
               source={avatar ? { uri: avatar } : PLACEHOLDER_PORTRAIT}
               className="aspect-[3/4] w-full"
               contentFit="cover"
+              contentPosition="top"
             />
             <View className="gap-1.5 p-2.5">
               <Text numberOfLines={1} className="text-[14px] leading-5 font-bold text-ink">

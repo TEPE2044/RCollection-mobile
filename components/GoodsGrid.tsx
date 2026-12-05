@@ -35,6 +35,7 @@ export function GoodsGrid({ goods, urlMap, emptyText }: Props) {
                 source={cover ? { uri: cover } : PLACEHOLDER_GOODS}
                 className="aspect-square w-full rounded"
                 contentFit="cover"
+                contentPosition="top"
               />
               <Text numberOfLines={1} className="mt-1 text-[12px] leading-[17px] opacity-70 text-ink">
                 {item.code} {item.name}

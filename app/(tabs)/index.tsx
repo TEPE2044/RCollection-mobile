@@ -98,6 +98,7 @@ export default function GoodsScreen() {
               source={cover ? { uri: cover } : PLACEHOLDER_GOODS}
               className="aspect-square w-full"
               contentFit="cover"
+              contentPosition="top"
             />
             {/* 封面左上角拥有状态 chip：紫底白字 / 灰底白字 */}
             <View

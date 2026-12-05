@@ -160,6 +160,7 @@ export default function SearchScreen() {
                           source={cover ? { uri: cover } : PLACEHOLDER_GOODS}
                           className="aspect-square w-full rounded-[10px]"
                           contentFit="cover"
+                          contentPosition="top"
                         />
                         <Text numberOfLines={1} className="mt-1.5 text-[14px] leading-5 font-semibold text-ink">
                           {item.name}
@@ -190,6 +191,7 @@ export default function SearchScreen() {
                           source={avatar ? { uri: avatar } : PLACEHOLDER_PORTRAIT}
                           className="aspect-[3/4] w-full rounded-xl"
                           contentFit="cover"
+                          contentPosition="top"
                         />
                         <Text numberOfLines={1} className="mt-1.5 text-[14px] leading-5 font-semibold text-ink">
                           {item.name}
@@ -219,6 +221,7 @@ export default function SearchScreen() {
                           source={avatar ? { uri: avatar } : PLACEHOLDER_PORTRAIT}
                           className="aspect-[3/4] w-full rounded-xl"
                           contentFit="cover"
+                          contentPosition="top"
                         />
                         <Text numberOfLines={1} className="mt-1.5 text-[14px] leading-5 font-semibold text-ink">
                           {item.name}

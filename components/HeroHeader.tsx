@@ -18,6 +18,7 @@ export function HeroHeader({ imageUrl, title, chips }: Props) {
         source={imageUrl ? { uri: imageUrl } : PLACEHOLDER_PORTRAIT}
         className="absolute inset-0"
         contentFit="cover"
+        contentPosition="top"
       />
       <LinearGradient
         colors={['rgba(0,0,0,0.12)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.9)']}

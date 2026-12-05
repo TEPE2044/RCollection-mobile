@@ -108,7 +108,7 @@ export default function MascotGalleryScreen() {
               onPress={() => openViewer(viewerPics.findIndex((p) => p.id === pic.id))}>
               <View>
                 {pic.url ? (
-                  <Image source={{ uri: pic.url }} className="aspect-[3/4] w-full" contentFit="cover" />
+                  <Image source={{ uri: pic.url }} className="aspect-[3/4] w-full" contentFit="cover" contentPosition="top" />
                 ) : (
                   <View className="aspect-[3/4] w-full items-center justify-center bg-chip">
                     <Ionicons name="image-outline" size={28} color={palette.icon} />
