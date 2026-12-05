@@ -1,9 +1,11 @@
 import * as ImagePicker from 'expo-image-picker';
+import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { decode } from 'base64-arraybuffer';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   ScrollView,
   Switch,
@@ -13,7 +15,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import * as FileSystem from 'expo-file-system';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { vars } from 'nativewind';
 
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
@@ -35,12 +37,21 @@ import { toApiError } from '@/lib/supabase';
 // 图片上传预检上限（与 Web 端口径一致：10MB 直接拦截）
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
+// 待上传队列项：uri 仅供本地预览展示，bytes 是已解码的原始数据
+type PendingPic = {
+  key: string;
+  uri: string;
+  bytes: Uint8Array;
+  ext: string;
+};
+
 export default function GoodsDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const goodsId = Number(id);
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   // 游客浏览：只读展示，管理动作一律引导去登录
   const session = useSession();
   const isGuest = !session;
@@ -56,6 +67,10 @@ export default function GoodsDetailScreen() {
   const [uploading, setUploading] = useState(false);
   // 头图全屏查看：null 关闭，否则为打开时定位的画廊页码
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  // 补图两段式：选图先弹预览（完整不裁剪），确认后进待上传队列（可删除），
+  // 点「保存更改」才真正上传；bytes/ext 在选图时就解析好，保存时直接用
+  const [preview, setPreview] = useState<PendingPic | null>(null);
+  const [pendingPics, setPendingPics] = useState<PendingPic[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -111,8 +126,8 @@ export default function GoodsDetailScreen() {
     runAction(() => setGoodsQty(goodsId, next), setQtyLock);
   };
 
-  /** 补图统一入口：预检大小后上传（相册选取与拍照共用） */
-  const uploadFromAsset = async (asset: ImagePicker.ImagePickerAsset) => {
+  /** 补图统一入口：预检大小后弹预览确认（相册选取与拍照共用），不直接上传 */
+  const stageFromAsset = async (asset: ImagePicker.ImagePickerAsset) => {
     // 预检大小：超出 10MB 直接拦截（fileSize 缺失时经 FileSystem 补查）
     let size = asset.fileSize ?? 0;
     if (!size) {
@@ -126,7 +141,7 @@ export default function GoodsDetailScreen() {
     const ext = asset.mimeType?.includes('png') ? 'png' : 'jpg';
     const bytes = new Uint8Array(decode(asset.base64 ?? ''));
     if (bytes.length === 0) return;
-    runAction(() => addGoodsPic(goodsId, bytes, ext), setUploading);
+    setPreview({ key: `${Date.now()}`, uri: asset.uri, bytes, ext });
   };
 
   const handlePickImage = async () => {
@@ -147,7 +162,7 @@ export default function GoodsDetailScreen() {
       base64: true,
     });
     if (result.canceled) return;
-    await uploadFromAsset(result.assets[0]);
+    await stageFromAsset(result.assets[0]);
   };
 
   const handleTakePhoto = async () => {
@@ -167,7 +182,37 @@ export default function GoodsDetailScreen() {
       base64: true,
     });
     if (result.canceled) return;
-    await uploadFromAsset(result.assets[0]);
+    await stageFromAsset(result.assets[0]);
+  };
+
+  /** 预览确认：进待上传队列 */
+  const confirmPreview = () => {
+    if (!preview) return;
+    setPendingPics((list) => [...list, preview]);
+    setPreview(null);
+  };
+
+  const removePending = (key: string) => {
+    if (uploading) return;
+    setPendingPics((list) => list.filter((p) => p.key !== key));
+  };
+
+  /** 保存更改：逐张上传队列，全部成功后清空并刷新；中途失败保留队列可重试 */
+  const handleSavePending = async () => {
+    if (uploading || pendingPics.length === 0 || isGuest) return;
+    setUploading(true);
+    try {
+      for (const p of pendingPics) {
+        await addGoodsPic(goodsId, p.bytes, p.ext);
+      }
+      setPendingPics([]);
+      await load();
+      setError('');
+    } catch (raw) {
+      setError(toApiError(raw).message);
+    } finally {
+      setUploading(false);
+    }
   };
 
   if (loading) {
@@ -328,11 +373,7 @@ export default function GoodsDetailScreen() {
                   }
                   disabled={uploading}
                   onPress={handlePickImage}>
-                  {uploading ? (
-                    <ActivityIndicator color="#fff" size="small" />
-                  ) : (
-                    <Text className="text-[14px] font-semibold text-white">从相册选取</Text>
-                  )}
+                  <Text className="text-[14px] font-semibold text-white">从相册选取</Text>
                 </Pressable>
                 <Pressable
                   className={
@@ -346,6 +387,45 @@ export default function GoodsDetailScreen() {
                 </Pressable>
               </View>
             </View>
+            {/* 待上传区：确认后的图先进队列，可单独删除；保存更改才真正上传 */}
+            {pendingPics.length > 0 && (
+              <View className="border-t border-line py-3">
+                <View className="flex-row items-center justify-between">
+                  <Text className="text-base leading-6 text-ink">
+                    待上传 {pendingPics.length} 张
+                  </Text>
+                  <Pressable
+                    className={
+                      uploading
+                        ? 'flex-row items-center gap-1.5 rounded-lg bg-tint px-3.5 py-2 opacity-60'
+                        : 'flex-row items-center gap-1.5 rounded-lg bg-tint px-3.5 py-2'
+                    }
+                    disabled={uploading}
+                    onPress={handleSavePending}>
+                    {uploading ? <ActivityIndicator color="#fff" size="small" /> : null}
+                    <Text className="text-[13px] font-semibold text-white">保存更改</Text>
+                  </Pressable>
+                </View>
+                <View className="mt-2.5 flex-row flex-wrap gap-3">
+                  {pendingPics.map((p) => (
+                    <View key={p.key} className="relative">
+                      <Image
+                        source={{ uri: p.uri }}
+                        className="h-16 w-16 rounded-lg"
+                        contentFit="cover"
+                        contentPosition="top"
+                      />
+                      <Pressable
+                        className="absolute -right-1.5 -top-1.5 h-5 w-5 items-center justify-center rounded-full bg-black/60"
+                        disabled={uploading}
+                        onPress={() => removePending(p.key)}>
+                        <Ionicons name="close" size={13} color="#ffffff" />
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
           </View>
 
           {error.length > 0 && <Text className="text-[14px] leading-5 text-danger">{error}</Text>}
@@ -362,6 +442,31 @@ export default function GoodsDetailScreen() {
           .filter((p) => Boolean(p.url))}
         onClose={() => setViewerIndex(null)}
       />
+      {/* 选图预览确认：完整展示不裁剪，确认后才进待上传队列 */}
+      <Modal
+        visible={preview !== null}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setPreview(null)}>
+        {preview ? (
+          <View className="flex-1 bg-black/95">
+            <Image source={{ uri: preview.uri }} className="flex-1" contentFit="contain" />
+            <View
+              style={{ paddingBottom: Math.max(insets.bottom, 24) + 16 }}
+              className="flex-row justify-center gap-3 px-4">
+              <Pressable
+                className="rounded-lg border border-white/30 px-5 py-2.5"
+                onPress={() => setPreview(null)}>
+                <Text className="text-[14px] font-semibold text-white">取消</Text>
+              </Pressable>
+              <Pressable className="rounded-lg bg-tint px-5 py-2.5" onPress={confirmPreview}>
+                <Text className="text-[14px] font-semibold text-white">确认</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+      </Modal>
     </View>
   );
 }

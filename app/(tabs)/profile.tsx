@@ -18,35 +18,9 @@ import { fetchProfileStats, type ProfileStats } from '@/lib/api/profile';
 import { fetchMascotGallery } from '@/lib/api/mascot';
 import { supabase, toApiError } from '@/lib/supabase';
 
-// 看板娘图库：每季一个图池，进页面时从当季池里随机选一张（3~5 春 / 6~8 夏 / 9~11 秋 / 12~2 冬）
+// 看板娘横幅兜底图：远端更衣室取不到时用本地 Mira 占位图
 // @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
-const MASCOT_SPRING = require('@/assets/images/mascot-spring.jpg');
-// @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
-const MASCOT_AUTUMN = require('@/assets/images/mascot-autumn.jpg');
-// @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
-const MASCOT_WINTER = require('@/assets/images/mascot-winter.jpg');
-// @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
-const MIRA_SUMMER_1 = require('@/assets/images/mira-summer-swimsuit1.jpg');
-// @ts-ignore -- 图片资源由 Metro 打包，TS 无需类型
-const MIRA_SUMMER_2 = require('@/assets/images/mira-summer-swimsuit2.jpg');
-
-// 有新的看板娘图直接往对应季度的池子里加即可
-const MASCOT_POOLS: Record<'spring' | 'summer' | 'autumn' | 'winter', number[]> = {
-  spring: [MASCOT_SPRING],
-  summer: [MIRA_SUMMER_1, MIRA_SUMMER_2],
-  autumn: [MASCOT_AUTUMN],
-  winter: [MASCOT_WINTER],
-};
-
-function mascotSource(): number {
-  const month = new Date().getMonth() + 1;
-  const season =
-    month >= 3 && month <= 5 ? 'spring' :
-    month >= 6 && month <= 8 ? 'summer' :
-    month >= 9 && month <= 11 ? 'autumn' : 'winter';
-  const pool = MASCOT_POOLS[season];
-  return pool[Math.floor(Math.random() * pool.length)];
-}
+const MIRA_BANNER_FALLBACK = require('@/assets/images/mira-placeholder.jpeg');
 
 // 统计行四列：字段与展示名一一对应
 const STAT_ITEMS: { key: keyof ProfileStats; label: string }[] = [
@@ -65,8 +39,7 @@ export default function ProfileScreen() {
   const user = session?.user ?? null;
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
-  // 看板娘横幅：优先远端更衣室随机一张，失败/为空时降级到本地四季图池
-  const [mascotImage] = useState(() => mascotSource());
+  // 看板娘横幅：优先远端更衣室随机一张，失败/为空时降级到本地 Mira 占位图
   const [remoteBanner, setRemoteBanner] = useState<string | null>(null);
   const [galleryCount, setGalleryCount] = useState<number | null>(null);
   const [seriesCount, setSeriesCount] = useState(0);
@@ -218,13 +191,13 @@ export default function ProfileScreen() {
             </View>
           )}
 
-          {/* 四季看板娘横幅：左侧文案 + 右侧当季图（远端更衣室优先，本地池兜底） */}
+          {/* 四季看板娘横幅：左侧文案 + 右侧当季图（远端更衣室优先，本地 Mira 占位图兜底） */}
           <View className="flex-row items-center gap-3 rounded-2xl bg-chip p-3">
             <View className="flex-1">
               <Text className="text-base leading-[22px] font-bold text-ink">今天也要快乐收集</Text>
             </View>
             <Image
-              source={remoteBanner ? { uri: remoteBanner } : mascotImage}
+              source={remoteBanner ? { uri: remoteBanner } : MIRA_BANNER_FALLBACK}
               className="h-24 w-[110px] rounded-xl"
               contentFit="cover"
               contentPosition="top"
