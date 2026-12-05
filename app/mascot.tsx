@@ -1,18 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import ImageViewer from 'react-native-image-zoom-viewer';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Modal,
   Pressable,
   RefreshControl,
   Text,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PhotoViewer } from '@/components/PhotoViewer';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import {
@@ -59,13 +57,10 @@ export default function MascotGalleryScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  // 相册查看（react-native-image-zoom-viewer）：viewerOpen 控制挂载；openIndex 只在
-  // 打开时传入（index prop 变化会重置组件，滑动期间不能动）；chromeVisible 由单击切换，
-  // 控制页码/关闭/图片信息三块 UI 显隐，缩放/翻页/下滑全部交给库内手势
+  // 相册查看：viewerOpen 控制挂载；openIndex 只在打开时传入（index prop 变化会重置
+  // 库组件，滑动期间不能动）；信息栏显隐等交互封装在 PhotoViewer 内部
   const [viewerOpen, setViewerOpen] = useState(false);
   const [openIndex, setOpenIndex] = useState(0);
-  const [chromeVisible, setChromeVisible] = useState(true);
-  const insets = useSafeAreaInsets();
 
   // 展示顺序：groupMascotBySeries 的组序即相册页序；签发失败的图进不了相册
   const ordered = useMemo(() => groupMascotBySeries(items).flatMap((g) => g.pics), [items]);
@@ -74,7 +69,6 @@ export default function MascotGalleryScreen() {
   const openViewer = (index: number) => {
     if (index < 0) return;
     setOpenIndex(index);
-    setChromeVisible(true);
     setViewerOpen(true);
   };
 
@@ -182,88 +176,18 @@ export default function MascotGalleryScreen() {
           </View>
         }
       />
-      {/* 相册查看器：库根节点是 flex:1 的普通 View（非绝对定位覆盖层），官方要求包在
-          Modal 里使用——同时获得全屏覆盖（含原生标题栏）与 Android 返回键关闭。
-          缩放/翻页/下滑由库内手势处理；单击只切换信息栏显隐 */}
-      <Modal
+      {/* 全屏相册查看器：缩放/翻页/单击切信息栏/下滑退出统一封装在 PhotoViewer */}
+      <PhotoViewer
         visible={viewerOpen}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => setViewerOpen(false)}>
-        {viewerOpen && viewerPics.length > 0 ? (
-        <ImageViewer
-          imageUrls={viewerPics.map((p) => ({ url: p.url as string }))}
-          index={openIndex}
-          show
-          backgroundColor="#000000"
-          enableSwipeDown
-          swipeDownThreshold={80}
-          saveToLocalByLongPress={false}
-          useNativeDriver
-          onCancel={() => setViewerOpen(false)}
-          onClick={() => setChromeVisible((v) => !v)}
-          renderIndicator={() => (
-            // 库默认页码常驻且不受信息栏显隐控制，覆盖为空；计数在自绘头部里
-            <View />
-          )}
-          renderHeader={(currentIndex) =>
-            chromeVisible ? (
-              // 库把头部当流式子元素渲染，必须绝对定位悬浮，否则会把图片区往下顶
-              <View
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  zIndex: 10,
-                  paddingTop: insets.top + 8,
-                }}
-                className="flex-row items-center justify-between px-4">
-                <View className="rounded-full bg-black/50 px-3 py-1">
-                  <Text className="text-[12px] font-medium text-white">
-                    {(currentIndex ?? 0) + 1} / {viewerPics.length}
-                  </Text>
-                </View>
-                <Pressable
-                  className="h-9 w-9 items-center justify-center rounded-full bg-black/50"
-                  onPress={() => setViewerOpen(false)}>
-                  <Ionicons name="close" size={22} color="#ffffff" />
-                </Pressable>
-              </View>
-            ) : (
-              <View />
-            )
-          }
-          renderFooter={(currentIndex) => {
-            const pic = viewerPics[currentIndex ?? 0];
-            if (
-              !chromeVisible ||
-              !pic ||
-              (!pic.title && !pic.series && !pic.pic_date)
-            ) {
-              return <View />;
-            }
-            return (
-              // 底部是 3 键导航栏覆盖区，insets 在 Modal 窗口里可能拿不到，兜底抬高
-              <View
-                style={{ paddingBottom: Math.max(insets.bottom, 24) + 24 }}
-                className="items-center px-4">
-                {pic.title ? (
-                  <Text className="text-[15px] font-semibold text-white">{pic.title}</Text>
-                ) : null}
-                {pic.series ? (
-                  <Text className="mt-1 text-[12px] text-white/70">合集 · {pic.series}</Text>
-                ) : null}
-                {pic.pic_date ? (
-                  <Text className="mt-1 text-[12px] text-white/70">{pic.pic_date}</Text>
-                ) : null}
-              </View>
-            );
-          }}
-        />
-        ) : null}
-      </Modal>
+        index={openIndex}
+        pics={viewerPics.map((p) => ({
+          url: p.url as string,
+          title: p.title ?? undefined,
+          subtitle: p.series ?? undefined,
+          date: p.pic_date ?? undefined,
+        }))}
+        onClose={() => setViewerOpen(false)}
+      />
     </View>
   );
 }

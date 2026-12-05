@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { vars } from 'nativewind';
 
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
+import { PhotoViewer } from '@/components/PhotoViewer';
 import { StateView } from '@/components/StateView';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useSession } from '@/hooks/use-session';
@@ -53,6 +54,8 @@ export default function GoodsDetailScreen() {
   const [haveLock, setHaveLock] = useState(false);
   const [qtyLock, setQtyLock] = useState(false);
   const [uploading, setUploading] = useState(false);
+  // 头图全屏查看：null 关闭，否则为打开时定位的画廊页码
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -210,13 +213,19 @@ export default function GoodsDetailScreen() {
               style={vars({ '--page-w': `${width}px` })}
               className="flex-row">
               {detail.pics.length > 0 ? (
-                detail.pics.map((p) => (
-                  <Image
+                detail.pics.map((p, i) => (
+                  // 裁切锚定顶部（人物头脸在上半部），点按进入全屏相册
+                  <Pressable
                     key={p.pic}
-                    source={{ uri: picUrls[p.pic] }}
-                    className="aspect-square w-[var(--page-w)]"
-                    contentFit="cover"
-                  />
+                    className="w-[var(--page-w)]"
+                    onPress={() => setViewerIndex(i)}>
+                    <Image
+                      source={{ uri: picUrls[p.pic] }}
+                      className="aspect-square w-full"
+                      contentFit="cover"
+                      contentPosition="top"
+                    />
+                  </Pressable>
                 ))
               ) : (
                 <Image
@@ -344,6 +353,15 @@ export default function GoodsDetailScreen() {
         {/* 底部安全区：edge-to-edge 下内容尾部不顶进手势条 */}
         <SafeAreaView edges={['bottom']} />
       </ScrollView>
+      {/* 头图全屏相册：缩放/翻页/下滑退出与更衣室同款 */}
+      <PhotoViewer
+        visible={viewerIndex !== null}
+        index={viewerIndex ?? 0}
+        pics={detail.pics
+          .map((p) => ({ url: picUrls[p.pic] }))
+          .filter((p) => Boolean(p.url))}
+        onClose={() => setViewerIndex(null)}
+      />
     </View>
   );
 }
