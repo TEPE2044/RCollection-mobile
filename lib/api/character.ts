@@ -13,7 +13,7 @@ export type CharacterDetail = {
   name: string;
   avatar: string | null;
   detail: string | null;
-  projectNames: string[];
+  projects: { id: number; name: string }[];
 };
 
 /** 人物列表：按名称排序，带关联作品与周边件数（与 Web 端列表口径一致），keyword 按名称模糊匹配 */
@@ -61,6 +61,9 @@ export async function getCharacter(id: number): Promise<CharacterDetail> {
     name: row.name,
     avatar: row.avatar,
     detail: row.detail,
-    projectNames: (row.character_project ?? []).map((p) => p.project.name),
+    projects: (row.character_project ?? []).map((p) => ({
+      id: p.project.id,
+      name: p.project.name,
+    })),
   };
 }

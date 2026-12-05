@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -79,11 +79,14 @@ export default function ProjectDetailScreen() {
       {/* 透明头部会让头图顶进状态栏危险区，保持常规头部使内容从其下方开始 */}
       <Stack.Screen options={{ title: project.name }} />
       <ScrollView contentContainerClassName="gap-3 pb-[5px]">
-        {/* 大图头部：肖像满铺 + 名称/关联人物叠加 */}
+        {/* 大图头部：肖像满铺 + 名称/关联人物叠加（标签可点，跳对应人物详情） */}
         <HeroHeader
           imageUrl={project.avatar ? urlMap[project.avatar] : undefined}
           title={project.name}
-          chips={project.characterNames}
+          chips={project.characters.map((c) => ({
+            label: c.name,
+            onPress: () => router.push(`/c/${c.id}`),
+          }))}
         />
 
         <View className="gap-3 p-3">

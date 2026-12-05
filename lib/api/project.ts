@@ -13,7 +13,7 @@ export type ProjectDetail = {
   name: string;
   avatar: string | null;
   intro: string | null;
-  characterNames: string[];
+  characters: { id: number; name: string }[];
 };
 
 /** 作品列表：按名称排序，带关联人物数（与 Web 端列表口径一致），keyword 按名称模糊匹配 */
@@ -55,13 +55,13 @@ export async function getProject(id: number): Promise<ProjectDetail> {
   const relData = await run(
     supabase
       .from('character_project')
-      .select('character(name)')
+      .select('character(id, name)')
       .eq('pid', id)
       .order('id'),
   );
-  const relRows = relData as unknown as Array<{ character: { name: string } }>;
+  const relRows = relData as unknown as Array<{ character: { id: number; name: string } }>;
   return {
     ...row,
-    characterNames: (relRows ?? []).map((r) => r.character.name),
+    characters: (relRows ?? []).map((r) => ({ id: r.character.id, name: r.character.name })),
   };
 }
