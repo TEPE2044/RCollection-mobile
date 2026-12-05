@@ -76,7 +76,8 @@ export default function CharacterDetailScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <Stack.Screen options={{ title: char.name, headerTransparent: true }} />
+      {/* 透明头部会让头图顶进状态栏危险区，保持常规头部使内容从其下方开始 */}
+      <Stack.Screen options={{ title: char.name }} />
       <ScrollView contentContainerClassName="gap-3 pb-[5px]">
         {/* 大图头部：肖像满铺 + 名称/关联作品叠加 */}
         <HeroHeader

@@ -194,7 +194,8 @@ export default function GoodsDetailScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <Stack.Screen options={{ title: detail.code, headerTransparent: true }} />
+      {/* 透明头部会让头图顶进状态栏危险区，保持常规头部使内容从其下方开始 */}
+      <Stack.Screen options={{ title: detail.code }} />
       <ScrollView contentContainerClassName="gap-3 pb-[5px]">
         {/* 图片画廊：横滑翻页 + 页码点（页宽为动态窗口宽度，走 NativeWind vars 注入 CSS 变量） */}
         <View className="relative">

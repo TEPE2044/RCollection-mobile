@@ -76,7 +76,8 @@ export default function ProjectDetailScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <Stack.Screen options={{ title: project.name, headerTransparent: true }} />
+      {/* 透明头部会让头图顶进状态栏危险区，保持常规头部使内容从其下方开始 */}
+      <Stack.Screen options={{ title: project.name }} />
       <ScrollView contentContainerClassName="gap-3 pb-[5px]">
         {/* 大图头部：肖像满铺 + 名称/关联人物叠加 */}
         <HeroHeader
