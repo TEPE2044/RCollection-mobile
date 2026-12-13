@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -8,12 +8,14 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 
 import { GridSkeleton } from '@/components/GridSkeleton';
 import { PLACEHOLDER_PORTRAIT } from '@/components/placeholders';
 import { StateView } from '@/components/StateView';
 import { TopSearchBar } from '@/components/TopSearchBar';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useSession } from '@/hooks/use-session';
 import { Colors } from '@/constants/theme';
 import { listProjects, type ProjectListItem } from '@/lib/api/project';
 import { signedUrls } from '@/lib/api/storage';
@@ -22,6 +24,8 @@ import { toApiError } from '@/lib/supabase';
 export default function ProjectsScreen() {
   const colorScheme = useColorScheme();
   const palette = Colors[colorScheme ?? 'light'];
+  // 登录态决定「新建作品」入口是否显示
+  const session = useSession();
 
   const [items, setItems] = useState<ProjectListItem[]>([]);
   const [avatarUrls, setAvatarUrls] = useState<Record<string, string>>({});
@@ -46,9 +50,12 @@ export default function ProjectsScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // 每次回到本页（新建/删除后返回）都重拉
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
   // 作品卡片：3:4 肖像，格子 w-1/2 + 5px 内距组成 10px 间隙，末行单元素天然保持半宽
   const renderItem = ({ item }: { item: ProjectListItem }) => {
@@ -97,6 +104,16 @@ export default function ProjectsScreen() {
   return (
     <View className="flex-1 bg-background">
       <TopSearchBar />
+      {session && (
+        <View className="flex-row justify-end px-3 pb-2">
+          <Pressable
+            className="flex-row items-center gap-1 rounded-full bg-tint px-3 py-1.5"
+            onPress={() => router.push('/p/new')}>
+            <Text className="text-[15px] leading-[18px] font-medium text-white">＋</Text>
+            <Text className="text-[13px] leading-[18px] font-medium text-white">新建作品</Text>
+          </Pressable>
+        </View>
+      )}
       <FlatList
         className="flex-1"
         data={items}

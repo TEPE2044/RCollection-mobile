@@ -41,6 +41,14 @@ export async function listCharacters(keyword = ''): Promise<CharacterListItem[]>
   }));
 }
 
+/** 轻管理：新建人物（头像走管理端上传，移动端只录名称与简介） */
+export async function createCharacter(name: string, detail: string | null): Promise<{ id: number; name: string }> {
+  const created = await run(
+    supabase.from('character').insert({ name, detail }).select('id, name').single(),
+  );
+  return created as unknown as { id: number; name: string };
+}
+
 /** 按名取或建：同名已存在直接复用（去重的最终口径，与管理端 ensureCharacter 一致），不存在才建 */
 export async function ensureCharacter(name: string): Promise<{ id: number; name: string }> {
   const existed = await run(supabase.from('character').select('id, name').eq('name', name).limit(1));

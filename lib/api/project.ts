@@ -41,6 +41,14 @@ export async function listProjects(keyword = ''): Promise<ProjectListItem[]> {
   }));
 }
 
+/** 轻管理：新建作品（头像走管理端上传，移动端只录名称与简介） */
+export async function createProject(name: string, intro: string | null): Promise<{ id: number; name: string }> {
+  const created = await run(
+    supabase.from('project').insert({ name, intro }).select('id, name').single(),
+  );
+  return created as unknown as { id: number; name: string };
+}
+
 /** 按名取或建：同名已存在直接复用（与管理端 ensureProject 一致），不存在才建 */
 export async function ensureProject(name: string): Promise<{ id: number; name: string }> {
   const existed = await run(supabase.from('project').select('id, name').eq('name', name).limit(1));

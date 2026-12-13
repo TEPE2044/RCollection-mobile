@@ -26,7 +26,7 @@ import {
 } from '@/lib/api/goods';
 import { listCharacters, ensureCharacter } from '@/lib/api/character';
 import { listProjects, ensureProject } from '@/lib/api/project';
-import { allTagNames, ensureTag } from '@/lib/api/tag';
+import { ensureTag } from '@/lib/api/tag';
 import { uploadBytes } from '@/lib/api/storage';
 import { toApiError } from '@/lib/supabase';
 
@@ -54,7 +54,6 @@ export default function NewGoodsScreen() {
   const [pid, setPid] = useState<number | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
-  const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const [memo, setMemo] = useState('');
   const [have, setHave] = useState(true);
   const [qty, setQty] = useState(1);
@@ -76,9 +75,6 @@ export default function NewGoodsScreen() {
     listProjects()
       .then((rows) => setProjects(rows.map((r) => ({ id: r.id, name: r.name }))))
       .catch((raw) => setError(toApiError(raw).message));
-    allTagNames()
-      .then(setTagSuggestions)
-      .catch(() => undefined);
   }, []);
 
   /** 选图统一入口：预检大小后进待上传队列（相册多选与拍照共用） */
@@ -140,14 +136,6 @@ export default function NewGoodsScreen() {
     });
     if (result.canceled) return;
     await stageAssets(result.assets);
-  };
-
-  const askAddPic = () => {
-    Alert.alert('添加图片', undefined, [
-      { text: '从相册选取', onPress: () => void handlePickImage() },
-      { text: '拍照', onPress: () => void handleTakePhoto() },
-      { text: '取消', style: 'cancel' },
-    ]);
   };
 
   /** 保存前：只处理实际选中的临时项——按名查重落库（同名必复用），临时 id 换真实 id */
@@ -250,8 +238,13 @@ export default function NewGoodsScreen() {
             ))}
             <Pressable
               className="h-24 w-24 items-center justify-center rounded-md border border-dashed border-line bg-surface"
-              onPress={askAddPic}>
-              <Text className="text-[24px] text-muted">＋</Text>
+              onPress={() => void handlePickImage()}>
+              <Ionicons name="add" size={28} color="#9ca3af" />
+            </Pressable>
+            <Pressable
+              className="h-24 w-24 items-center justify-center rounded-md border border-dashed border-line bg-surface"
+              onPress={() => void handleTakePhoto()}>
+              <Ionicons name="camera-outline" size={24} color="#9ca3af" />
             </Pressable>
           </View>
         </View>
@@ -314,7 +307,7 @@ export default function NewGoodsScreen() {
               setTagInput('');
             }}
           />
-          {(tags.length > 0 || tagSuggestions.length > 0) && (
+          {(tags.length > 0) && (
             <View className="flex-row flex-wrap gap-1.5">
               {tags.map((t) => (
                 <Pressable
@@ -325,17 +318,6 @@ export default function NewGoodsScreen() {
                   <Ionicons name="close" size={11} color="#ffffff" />
                 </Pressable>
               ))}
-              {tagSuggestions
-                .filter((s) => !tags.includes(s))
-                .slice(0, 10)
-                .map((s) => (
-                  <Pressable
-                    key={s}
-                    className="rounded-full bg-chip px-2.5 py-1"
-                    onPress={() => setTags((list) => [...list, s])}>
-                    <Text className="text-[12px] text-ink">+ {s}</Text>
-                  </Pressable>
-                ))}
             </View>
           )}
         </View>
@@ -442,6 +424,8 @@ export default function NewGoodsScreen() {
           tempSeq.n += 1;
           const tempId = -tempSeq.n;
           setTempRefs((refs) => ({ ...refs, [tempId]: { kind: 'crt', name: query } }));
+          // 新建项直接进选项列表：立即可见、可再点取消勾选（对齐管理端 n-select tag 行为）
+          setCharacters((list) => (list.some((o) => o.id === tempId) ? list : [...list, { id: tempId, name: query, isNew: true }]));
           setSelectedCharIds((list) => [...list, tempId]);
         }}
       />
@@ -463,6 +447,7 @@ export default function NewGoodsScreen() {
           tempSeq.n += 1;
           const tempId = -tempSeq.n;
           setTempRefs((refs) => ({ ...refs, [tempId]: { kind: 'proj', name: query } }));
+          setProjects((list) => (list.some((o) => o.id === tempId) ? list : [...list, { id: tempId, name: query, isNew: true }]));
           setPid(tempId);
           setProjPickerVisible(false);
         }}
@@ -544,7 +529,14 @@ function OptionPickerModal({
                   key={o.id}
                   className="flex-row items-center justify-between px-4 py-3"
                   onPress={() => onToggle(o.id)}>
-                  <Text className="text-[15px] text-ink">{o.name}</Text>
+                  <View className="min-w-0 flex-1 flex-row items-center gap-2">
+                    <Text numberOfLines={1} className="text-[15px] text-ink">{o.name}</Text>
+                    {tempRefs[o.id] && (
+                      <View className="rounded-full bg-chip px-1.5 py-0.5">
+                        <Text className="text-[10px] leading-[14px] text-muted">新建</Text>
+                      </View>
+                    )}
+                  </View>
                   {selected && <Ionicons name="checkmark" size={18} color="#7c5cff" />}
                 </Pressable>
               );
