@@ -12,10 +12,16 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "npm_config_registry": "https://registry.npmmirror.com/"
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "npm_config_registry": "https://registry.npmmirror.com/"
+      }
     }
   },
   "submit": {
