@@ -1,12 +1,14 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GoodsGrid } from '@/components/GoodsGrid';
 import { HeroHeader } from '@/components/HeroHeader';
 import { StateView } from '@/components/StateView';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useSession } from '@/hooks/use-session';
 import { Colors } from '@/constants/theme';
 import { getProject, type ProjectDetail } from '@/lib/api/project';
 import { fetchGoodsByProject, type GoodsCard } from '@/lib/api/goods';
@@ -24,6 +26,9 @@ export default function ProjectDetailScreen() {
   const [urlMap, setUrlMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // 游客浏览：编辑入口点击时引导去登录
+  const session = useSession();
+  const isGuest = !session;
 
   const load = useCallback(async () => {
     try {
@@ -91,6 +96,21 @@ export default function ProjectDetailScreen() {
 
         <View className="gap-3 p-3">
           {project.intro ? <Text className="text-[14px] leading-[21px] text-ink">{project.intro}</Text> : null}
+          {/* 编辑入口：简介/封面/关联人物统一进编辑页，游客引导去登录 */}
+          <View className="rounded-[10px] border border-line px-3.5 py-3">
+            <Pressable
+              className="flex-row items-center justify-center gap-1.5 rounded-lg bg-chip py-2.5"
+              onPress={() => {
+                if (isGuest) {
+                  router.push('/login');
+                  return;
+                }
+                router.push(`/p/edit?id=${projectId}`);
+              }}>
+              <Ionicons name="create-outline" size={16} color={palette.tint} />
+              <Text className="text-[14px] font-semibold text-tint">编辑作品</Text>
+            </Pressable>
+          </View>
           <Text className="text-[15px] font-semibold text-ink">周边合集 {goods.length} 件</Text>
           <GoodsGrid goods={goods} urlMap={urlMap} emptyText="还没有该作品的周边" />
         </View>

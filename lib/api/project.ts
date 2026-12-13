@@ -89,3 +89,21 @@ export async function getProject(id: number): Promise<ProjectDetail> {
     characters: (relRows ?? []).map((r) => ({ id: r.character.id, name: r.character.name })),
   };
 }
+
+/** 编辑作品：intro/avatar 局部更新（管理端不开放作品改名，保持一致不传 name；旧封面文件由调用方在换新成功后清理） */
+export async function updateProject(
+  id: number,
+  patch: { intro?: string | null; avatar?: string | null },
+): Promise<void> {
+  await run(supabase.from('project').update(patch).eq('id', id));
+}
+
+/** 作品-人物关联同步：先删后插（与管理端 setProjectCharacters 一致） */
+export async function setProjectCharacters(pid: number, crtIds: number[]): Promise<void> {
+  await run(supabase.from('character_project').delete().eq('pid', pid));
+  if (crtIds.length) {
+    await run(
+      supabase.from('character_project').insert(crtIds.map((crt_id) => ({ crt_id, pid }))),
+    );
+  }
+}

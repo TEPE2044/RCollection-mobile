@@ -91,3 +91,29 @@ export async function getCharacter(id: number): Promise<CharacterDetail> {
     })),
   };
 }
+
+/** 编辑人物：name/detail/avatar 局部更新（与管理端 updateCharacter 同口径；旧肖像文件由调用方在换新成功后清理） */
+export async function updateCharacter(
+  id: number,
+  patch: { name?: string; detail?: string | null; avatar?: string | null },
+): Promise<void> {
+  await run(supabase.from('character').update(patch).eq('id', id));
+}
+
+/** 人物-作品关联同步：先删后插（与管理端 setCharacterProjects 一致） */
+export async function setCharacterProjects(crtId: number, pids: number[]): Promise<void> {
+  await run(supabase.from('character_project').delete().eq('crt_id', crtId));
+  if (pids.length) {
+    await run(
+      supabase.from('character_project').insert(pids.map((pid) => ({ crt_id: crtId, pid }))),
+    );
+  }
+}
+
+/** 改名查重：同名人物已存在（排除本人）返回 true（与管理端一致，禁止改成已占用名称） */
+export async function characterNameTaken(name: string, excludeId: number): Promise<boolean> {
+  const rows = await run(
+    supabase.from('character').select('id').eq('name', name).neq('id', excludeId).limit(1),
+  );
+  return ((rows as unknown as Array<{ id: number }>) ?? []).length > 0;
+}
