@@ -15,7 +15,10 @@
         "foregroundImage": "./assets/images/mira-icon.jpg"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -42,6 +45,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "7359bb2d-62f8-4c44-b3d5-1f8375983868"
+      }
+    },
+    "owner": "jackyview"
   }
 }
