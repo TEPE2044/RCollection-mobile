@@ -5,6 +5,7 @@ import { decode } from 'base64-arraybuffer';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -26,6 +27,8 @@ import { useSession } from '@/hooks/use-session';
 import { Colors } from '@/constants/theme';
 import {
   addGoodsPic,
+  deleteGoods,
+  deleteGoodsPic,
   fetchGoodsDetail,
   setGoodsHave,
   setGoodsQty,
@@ -71,6 +74,8 @@ export default function GoodsDetailScreen() {
   // 点「保存更改」才真正上传；bytes/ext 在选图时就解析好，保存时直接用
   const [preview, setPreview] = useState<PendingPic | null>(null);
   const [pendingPics, setPendingPics] = useState<PendingPic[]>([]);
+  // 删除操作（单图/整条）进行中的防重锁
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -215,6 +220,56 @@ export default function GoodsDetailScreen() {
     }
   };
 
+  /** 删除单张图片：二次确认后删行并清桶内文件 */
+  const handleDeletePic = (pic: string) => {
+    if (deleting) return;
+    if (isGuest) {
+      router.push('/login');
+      return;
+    }
+    Alert.alert('删除这张图', '删除后无法恢复，图片文件也会一并清除。', [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '删除',
+        style: 'destructive',
+        onPress: () => {
+          setDeleting(true);
+          deleteGoodsPic(goodsId, pic)
+            .then(() => load())
+            .catch((raw) => setError(toApiError(raw).message))
+            .finally(() => setDeleting(false));
+        },
+      },
+    ]);
+  };
+
+  /** 删除整条周边：二次确认，行级联清理 + 桶内文件清理，完成后返回列表 */
+  const handleDeleteGoods = () => {
+    if (deleting || !detail) return;
+    if (isGuest) {
+      router.push('/login');
+      return;
+    }
+    Alert.alert(
+      '删除周边',
+      `将删除「${detail.name}（${detail.code}）」及其全部图片与关联，无法恢复。`,
+      [
+        { text: '取消', style: 'cancel' },
+        {
+          text: '删除',
+          style: 'destructive',
+          onPress: () => {
+            setDeleting(true);
+            deleteGoods(goodsId)
+              .then(() => router.back())
+              .catch((raw) => setError(toApiError(raw).message))
+              .finally(() => setDeleting(false));
+          },
+        },
+      ],
+    );
+  };
+
   if (loading) {
     return (
       <View className="flex-1 items-center justify-center gap-3 bg-background p-4">
@@ -263,7 +318,8 @@ export default function GoodsDetailScreen() {
                   <Pressable
                     key={p.pic}
                     className="w-[var(--page-w)]"
-                    onPress={() => setViewerIndex(i)}>
+                    onPress={() => setViewerIndex(i)}
+                    onLongPress={() => handleDeletePic(p.pic)}>
                     <Image
                       source={{ uri: picUrls[p.pic] }}
                       className="aspect-square w-full"
@@ -292,6 +348,11 @@ export default function GoodsDetailScreen() {
             </View>
           )}
         </View>
+        {!isGuest && detail.pics.length > 0 && (
+          <Text className="-mt-1.5 text-center text-[11px] opacity-40 text-ink">
+            长按图片可删除该图
+          </Text>
+        )}
 
         <View className="gap-2 p-3">
           <Text className="text-[32px] leading-8 font-bold text-ink">{detail.name}</Text>
@@ -426,6 +487,19 @@ export default function GoodsDetailScreen() {
                 </View>
               </View>
             )}
+            {/* 删除整条周边：登录后可用，二次确认；游客点击引导去登录 */}
+            <View className="border-t border-line py-3">
+              <Pressable
+                className={deleting ? 'items-center py-1.5 opacity-50' : 'items-center py-1.5'}
+                disabled={deleting}
+                onPress={handleDeleteGoods}>
+                {deleting ? (
+                  <ActivityIndicator color={palette.danger} size="small" />
+                ) : (
+                  <Text className="text-[14px] font-semibold text-danger">删除周边</Text>
+                )}
+              </Pressable>
+            </View>
           </View>
 
           {error.length > 0 && <Text className="text-[14px] leading-5 text-danger">{error}</Text>}

@@ -1,4 +1,4 @@
-import { uploadBytes } from './storage';
+import { removePics, uploadBytes } from './storage';
 import { supabase, run } from '../supabase';
 
 /** 周边卡片展示所需字段（展示为主：不拉 detail/memo 等管理字段） */
@@ -165,4 +165,18 @@ export async function addGoodsPic(gid: number, data: Uint8Array, ext: string): P
   const maxSort = (rows ?? []).reduce((m, r) => Math.max(m, r.sort), 0);
   await run(supabase.from('goods_pic').insert({ gid, pic: path, sort: maxSort + 1 }));
   return path;
+}
+
+/** 轻管理：删除单张图片。删除关联行后连桶内文件一并清掉，不留孤儿文件 */
+export async function deleteGoodsPic(gid: number, pic: string): Promise<void> {
+  await run(supabase.from('goods_pic').delete().eq('gid', gid).eq('pic', pic));
+  await removePics([pic]);
+}
+
+/** 轻管理：删除周边整条。goods_pic/goods_character/goods_tag 行由外键级联清理，桶内图片文件一并删除 */
+export async function deleteGoods(id: number): Promise<void> {
+  const data = await run(supabase.from('goods_pic').select('pic').eq('gid', id));
+  const paths = ((data as unknown as Array<{ pic: string }> | null) ?? []).map((r) => r.pic);
+  await run(supabase.from('goods').delete().eq('id', id));
+  await removePics(paths);
 }
