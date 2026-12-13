@@ -181,28 +181,62 @@ export async function deleteGoods(id: number): Promise<void> {
   await removePics(paths);
 }
 
-/** 轻管理：新建周边。编号全局唯一（撞号会由唯一约束拒绝）；pid 可空；关联人物仍走管理端 */
-export async function createGoods(input: {
-  code: string;
+/** 编号客户端生成：maxId+1 四位补零（与管理端 nextCode 一致），撞唯一约束重试 3 次 */
+async function nextCode(): Promise<string> {
+  const data = await run(
+    supabase.from('goods').select('id').order('id', { ascending: false }).limit(1),
+  );
+  const maxId = ((data as unknown as Array<{ id: number }> | null) ?? [])[0]?.id ?? 0;
+  return String(maxId + 1).padStart(4, '0');
+}
+
+export interface GoodsInsert {
   name: string;
   memo: string | null;
-  pid: number | null;
   have: boolean;
+  pid: number | null;
   qty: number;
-}): Promise<number> {
-  const data = await run(
-    supabase
-      .from('goods')
-      .insert({
-        code: input.code,
-        name: input.name,
-        memo: input.memo,
-        pid: input.pid,
-        have: input.have,
-        qty: Math.max(1, input.qty),
-      })
-      .select('id')
-      .single(),
-  );
-  return (data as unknown as { id: number }).id;
+}
+
+/** 轻管理：新建周边。编号自动生成，返回完整行（含 id 与 code）；人物/作品/标签由调用方按名 ensure 后再关联 */
+export async function createGoods(input: GoodsInsert): Promise<{ id: number; code: string }> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const code = await nextCode();
+    const created = await run(
+      supabase
+        .from('goods')
+        .insert({ ...input, code, qty: Math.max(1, input.qty) })
+        .select('id, code')
+        .single(),
+    );
+    if (created) return created as unknown as { id: number; code: string };
+  }
+  throw new Error('编号连续冲突，请重试');
+}
+
+/** 关联同步：先删后插（与管理端 setGoodsCharacters 一致） */
+export async function setGoodsCharacters(gid: number, crtIds: number[]): Promise<void> {
+  await run(supabase.from('goods_character').delete().eq('gid', gid));
+  if (crtIds.length) {
+    await run(
+      supabase.from('goods_character').insert(crtIds.map((crt_id) => ({ gid, crt_id }))),
+    );
+  }
+}
+
+/** 关联同步：先删后插（与管理端 setGoodsTags 一致） */
+export async function setGoodsTags(gid: number, tids: number[]): Promise<void> {
+  await run(supabase.from('goods_tag').delete().eq('gid', gid));
+  if (tids.length) {
+    await run(supabase.from('goods_tag').insert(tids.map((tid) => ({ gid, tid }))));
+  }
+}
+
+/** 已上传路径批量入库：sort 从现有最大值往后排（与管理端 addGoodsPics 一致） */
+export async function addGoodsPics(gid: number, paths: string[]): Promise<void> {
+  if (!paths.length) return;
+  const existing = await run(supabase.from('goods_pic').select('sort').eq('gid', gid));
+  const rows = (existing as unknown as Array<{ sort: number }> | null) ?? [];
+  let next = rows.reduce((m, r) => Math.max(m, r.sort), -1) + 1;
+  await run(supabase.from('goods_pic').insert(paths.map((pic) => ({ gid, pic, sort: next++ }))));
 }

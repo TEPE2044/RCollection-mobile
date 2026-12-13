@@ -41,6 +41,17 @@ export async function listProjects(keyword = ''): Promise<ProjectListItem[]> {
   }));
 }
 
+/** 按名取或建：同名已存在直接复用（与管理端 ensureProject 一致），不存在才建 */
+export async function ensureProject(name: string): Promise<{ id: number; name: string }> {
+  const existed = await run(supabase.from('project').select('id, name').eq('name', name).limit(1));
+  const rows = existed as unknown as Array<{ id: number; name: string }>;
+  if (rows.length) return rows[0];
+  const created = await run(
+    supabase.from('project').insert({ name }).select('id, name').single(),
+  );
+  return created as unknown as { id: number; name: string };
+}
+
 /** 作品详情：档案卡字段（肖像、名称、简介、关联人物） */
 export async function getProject(id: number): Promise<ProjectDetail> {
   const detail = await run(

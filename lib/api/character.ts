@@ -41,6 +41,17 @@ export async function listCharacters(keyword = ''): Promise<CharacterListItem[]>
   }));
 }
 
+/** 按名取或建：同名已存在直接复用（去重的最终口径，与管理端 ensureCharacter 一致），不存在才建 */
+export async function ensureCharacter(name: string): Promise<{ id: number; name: string }> {
+  const existed = await run(supabase.from('character').select('id, name').eq('name', name).limit(1));
+  const rows = existed as unknown as Array<{ id: number; name: string }>;
+  if (rows.length) return rows[0];
+  const created = await run(
+    supabase.from('character').insert({ name }).select('id, name').single(),
+  );
+  return created as unknown as { id: number; name: string };
+}
+
 /** 人物详情：档案卡字段（肖像、名称、详情、关联作品） */
 export async function getCharacter(id: number): Promise<CharacterDetail> {
   const data = await run(
