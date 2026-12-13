@@ -69,10 +69,7 @@ export default function NewGoodsScreen() {
   let tempSeq = useMemo(() => ({ n: 0 }), []);
 
   useEffect(() => {
-    if (isGuest) {
-      router.replace('/login');
-      return;
-    }
+    // 选项数据 anon 也可读；登录校验只在提交时做（session 异步恢复，挂载时判 isGuest 会误伤已登录用户）
     listCharacters()
       .then((rows) => setCharacters(rows.map((r) => ({ id: r.id, name: r.name }))))
       .catch((raw) => setError(toApiError(raw).message));
@@ -82,7 +79,7 @@ export default function NewGoodsScreen() {
     allTagNames()
       .then(setTagSuggestions)
       .catch(() => undefined);
-  }, [isGuest]);
+  }, []);
 
   /** 选图统一入口：预检大小后进待上传队列（相册多选与拍照共用） */
   const stageAssets = async (assets: ImagePicker.ImagePickerAsset[]) => {
@@ -184,6 +181,10 @@ export default function NewGoodsScreen() {
 
   /** 保存：镜像管理端顺序——resolve 临时项 → ensure 标签 → 建周边（编号自动生成）→ 同步关联 → 传图 */
   const submit = async () => {
+    if (isGuest) {
+      router.push('/login');
+      return;
+    }
     const trimmedName = name.trim();
     if (!trimmedName) {
       setError('名称必填');
@@ -393,6 +394,9 @@ export default function NewGoodsScreen() {
           </View>
         </View>
 
+        {isGuest && (
+          <Text className="text-[13px] leading-[18px] text-muted">登录后可录入周边，填写内容游客仅本地展示</Text>
+        )}
         {error.length > 0 && <Text className="text-[14px] leading-5 text-danger">{error}</Text>}
 
         <View className="flex-row gap-2.5">
