@@ -3,19 +3,22 @@ import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { decode } from 'base64-arraybuffer';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
+  findNodeHandle,
 } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useHeaderHeight } from '@react-navigation/elements';
 
 import { useSession } from '@/hooks/use-session';
 import {
@@ -77,6 +80,13 @@ export default function GoodsEditScreen() {
   // 临时新建项登记表：tempId -> 名称（负数 id；保存时按名 ensure 落库，同名必复用）
   const [tempRefs, setTempRefs] = useState<Record<number, TempRef>>({});
   const tempSeq = useMemo(() => ({ n: 0 }), []);
+
+  // 键盘避让：边到边模式下 Android 窗口不随键盘 resize，需显式 padding；聚焦时手动滚到键盘上方
+  const headerHeight = useHeaderHeight();
+  const scrollRef = useRef<ScrollView>(null);
+  const nameRef = useRef<TextInput>(null);
+  const tagRef = useRef<TextInput>(null);
+  const memoRef = useRef<TextInput>(null);
 
   useEffect(() => {
     listCharacters()
@@ -183,6 +193,15 @@ export default function GoodsEditScreen() {
   /** 删除只做标记：置灰可恢复，真正删行+清文件推迟到保存（取消/返回无副作用，与管理端一致） */
   const toggleRemoved = (key: string) => {
     setPics((list) => list.map((p) => (p.key === key ? { ...p, removed: !p.removed } : p)));
+  };
+
+  /** 键盘弹出后把目标输入框滚动到键盘上方（延迟等键盘动画与避让 padding 生效后再按最终布局计算） */
+  const scrollInputAboveKeyboard = (input: RefObject<TextInput | null>) => {
+    const node = findNodeHandle(input.current);
+    if (node == null) return;
+    setTimeout(() => {
+      scrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(node, 16, true);
+    }, 300);
   };
 
   /** 保存前：只处理实际选中的临时项——按名查重落库（同名必复用），临时 id 换真实 id */
@@ -303,9 +322,16 @@ export default function GoodsEditScreen() {
   }
 
   return (
-    <View className="flex-1 bg-background">
+    // 根容器即键盘避让容器：Modal 走独立图层不受 padding 影响
+    <KeyboardAvoidingView
+      behavior="padding"
+      keyboardVerticalOffset={headerHeight}
+      className="flex-1 bg-background">
       <Stack.Screen options={{ title: editingId !== null ? '编辑周边' : '录入周边' }} />
-      <ScrollView contentContainerClassName="gap-4 p-4" keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scrollRef}
+        contentContainerClassName="gap-4 p-4"
+        keyboardShouldPersistTaps="handled">
         {/* 图片区：缩略图网格；已入库图删除为标记置灰（可恢复），本地新图 × 直接移除 */}
         <View className="gap-2">
           <Text className="text-[13px] font-semibold text-ink">图片</Text>
@@ -352,11 +378,13 @@ export default function GoodsEditScreen() {
         <View className="gap-1.5">
           <Text className="text-[13px] font-semibold text-ink">名称 *</Text>
           <TextInput
+            ref={nameRef}
             className="rounded-lg border border-line bg-surface px-3 py-2.5 text-[15px] text-ink"
             placeholder="如：时崎狂三 亚克力立牌"
             placeholderTextColor="#9ca3af"
             value={name}
             onChangeText={setName}
+            onFocus={() => scrollInputAboveKeyboard(nameRef)}
           />
         </View>
 
@@ -396,11 +424,13 @@ export default function GoodsEditScreen() {
         <View className="gap-1.5">
           <Text className="text-[13px] font-semibold text-ink">标签</Text>
           <TextInput
+            ref={tagRef}
             className="rounded-lg border border-line bg-surface px-3 py-2.5 text-[15px] text-ink"
             placeholder="输入标签回车"
             placeholderTextColor="#9ca3af"
             value={tagInput}
             onChangeText={setTagInput}
+            onFocus={() => scrollInputAboveKeyboard(tagRef)}
             onSubmitEditing={() => {
               const t = tagInput.trim();
               if (t && !tags.includes(t)) setTags((list) => [...list, t]);
@@ -425,6 +455,7 @@ export default function GoodsEditScreen() {
         <View className="gap-1.5">
           <Text className="text-[13px] font-semibold text-ink">详情</Text>
           <TextInput
+            ref={memoRef}
             className="min-h-[72px] rounded-lg border border-line bg-surface px-3 py-2.5 text-[14px] text-ink"
             placeholder="购入渠道、价格、备注…"
             placeholderTextColor="#9ca3af"
@@ -432,6 +463,7 @@ export default function GoodsEditScreen() {
             multiline
             textAlignVertical="top"
             onChangeText={setMemo}
+            onFocus={() => scrollInputAboveKeyboard(memoRef)}
           />
         </View>
 
@@ -568,7 +600,7 @@ export default function GoodsEditScreen() {
           setProjPickerVisible(false);
         }}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

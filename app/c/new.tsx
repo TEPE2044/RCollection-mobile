@@ -3,18 +3,21 @@ import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { router, Stack } from 'expo-router';
 import { decode } from 'base64-arraybuffer';
-import { useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
+  findNodeHandle,
 } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useHeaderHeight } from '@react-navigation/elements';
 
 import { useSession } from '@/hooks/use-session';
 import { createCharacter } from '@/lib/api/character';
@@ -35,6 +38,21 @@ export default function NewCharacterScreen() {
   const [detail, setDetail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  // 键盘避让：边到边模式下 Android 窗口不随键盘 resize，需显式 padding；聚焦时手动滚到键盘上方
+  const headerHeight = useHeaderHeight();
+  const scrollRef = useRef<ScrollView>(null);
+  const nameRef = useRef<TextInput>(null);
+  const detailRef = useRef<TextInput>(null);
+
+  /** 键盘弹出后把目标输入框滚动到键盘上方（延迟等键盘动画与避让 padding 生效后再按最终布局计算） */
+  const scrollInputAboveKeyboard = (input: RefObject<TextInput | null>) => {
+    const node = findNodeHandle(input.current);
+    if (node == null) return;
+    setTimeout(() => {
+      scrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(node, 16, true);
+    }, 300);
+  };
 
   const stageAvatar = async (asset: ImagePicker.ImagePickerAsset) => {
     let size = asset.fileSize ?? 0;
@@ -112,9 +130,16 @@ export default function NewCharacterScreen() {
   };
 
   return (
-    <View className="flex-1 bg-background">
+    // 根容器即键盘避让容器：Modal 走独立图层不受 padding 影响
+    <KeyboardAvoidingView
+      behavior="padding"
+      keyboardVerticalOffset={headerHeight}
+      className="flex-1 bg-background">
       <Stack.Screen options={{ title: '新建人物' }} />
-      <ScrollView contentContainerClassName="gap-4 p-4" keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scrollRef}
+        contentContainerClassName="gap-4 p-4"
+        keyboardShouldPersistTaps="handled">
         {/* 配图可选：相册/拍照二选一格 */}
         <View className="gap-2">
           <Text className="text-[13px] font-semibold text-ink">头像（可选）</Text>
@@ -153,16 +178,19 @@ export default function NewCharacterScreen() {
         <View className="gap-1.5">
           <Text className="text-[13px] font-semibold text-ink">名称 *</Text>
           <TextInput
+            ref={nameRef}
             className="rounded-lg border border-line bg-surface px-3 py-2.5 text-[15px] text-ink"
             placeholder="人物名称（同名会被拒绝，避免重复建档）"
             placeholderTextColor="#9ca3af"
             value={name}
             onChangeText={setName}
+            onFocus={() => scrollInputAboveKeyboard(nameRef)}
           />
         </View>
         <View className="gap-1.5">
           <Text className="text-[13px] font-semibold text-ink">简介</Text>
           <TextInput
+            ref={detailRef}
             className="min-h-[72px] rounded-lg border border-line bg-surface px-3 py-2.5 text-[14px] text-ink"
             placeholder="可选"
             placeholderTextColor="#9ca3af"
@@ -170,6 +198,7 @@ export default function NewCharacterScreen() {
             multiline
             textAlignVertical="top"
             onChangeText={setDetail}
+            onFocus={() => scrollInputAboveKeyboard(detailRef)}
           />
         </View>
         {isGuest && (
@@ -200,6 +229,6 @@ export default function NewCharacterScreen() {
         </View>
         <SafeAreaView edges={['bottom']} />
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
