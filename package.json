@@ -2,6 +2,7 @@
   "name": "rcollection-mobile",
   "main": "expo-router/entry",
   "version": "1.0.0",
+  "packageManager": "pnpm@10.13.1",
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
