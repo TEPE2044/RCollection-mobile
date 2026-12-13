@@ -41,10 +41,14 @@ export async function listProjects(keyword = ''): Promise<ProjectListItem[]> {
   }));
 }
 
-/** 轻管理：新建作品（头像走管理端上传，移动端只录名称与简介） */
-export async function createProject(name: string, intro: string | null): Promise<{ id: number; name: string }> {
+/** 轻管理：新建作品。avatar 为已上传的桶内路径（可选），与管理端 createProject 对齐 */
+export async function createProject(
+  name: string,
+  intro: string | null,
+  avatar: string | null,
+): Promise<{ id: number; name: string }> {
   const created = await run(
-    supabase.from('project').insert({ name, intro }).select('id, name').single(),
+    supabase.from('project').insert({ name, intro, avatar }).select('id, name').single(),
   );
   return created as unknown as { id: number; name: string };
 }

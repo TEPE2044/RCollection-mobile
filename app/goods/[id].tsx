@@ -28,7 +28,6 @@ import { Colors } from '@/constants/theme';
 import {
   addGoodsPic,
   deleteGoods,
-  deleteGoodsPic,
   fetchGoodsDetail,
   setGoodsHave,
   setGoodsQty,
@@ -220,29 +219,6 @@ export default function GoodsDetailScreen() {
     }
   };
 
-  /** 删除单张图片：二次确认后删行并清桶内文件 */
-  const handleDeletePic = (pic: string) => {
-    if (deleting) return;
-    if (isGuest) {
-      router.push('/login');
-      return;
-    }
-    Alert.alert('删除这张图', '删除后无法恢复，图片文件也会一并清除。', [
-      { text: '取消', style: 'cancel' },
-      {
-        text: '删除',
-        style: 'destructive',
-        onPress: () => {
-          setDeleting(true);
-          deleteGoodsPic(goodsId, pic)
-            .then(() => load())
-            .catch((raw) => setError(toApiError(raw).message))
-            .finally(() => setDeleting(false));
-        },
-      },
-    ]);
-  };
-
   /** 删除整条周边：二次确认，行级联清理 + 桶内文件清理，完成后返回列表 */
   const handleDeleteGoods = () => {
     if (deleting || !detail) return;
@@ -318,8 +294,7 @@ export default function GoodsDetailScreen() {
                   <Pressable
                     key={p.pic}
                     className="w-[var(--page-w)]"
-                    onPress={() => setViewerIndex(i)}
-                    onLongPress={() => handleDeletePic(p.pic)}>
+                    onPress={() => setViewerIndex(i)}>
                     <Image
                       source={{ uri: picUrls[p.pic] }}
                       className="aspect-square w-full"
@@ -348,11 +323,6 @@ export default function GoodsDetailScreen() {
             </View>
           )}
         </View>
-        {!isGuest && detail.pics.length > 0 && (
-          <Text className="-mt-1.5 text-center text-[11px] opacity-40 text-ink">
-            长按图片可删除该图
-          </Text>
-        )}
 
         <View className="gap-2 p-3">
           <Text className="text-[32px] leading-8 font-bold text-ink">{detail.name}</Text>
@@ -373,8 +343,23 @@ export default function GoodsDetailScreen() {
             <Text className="text-[13px] leading-[18px] text-muted">登录后可管理拥有状态、数量与图片</Text>
           )}
 
-          {/* 轻管理区：拥有状态 / 数量 / 补图 */}
+          {/* 轻管理区：编辑入口 / 拥有状态 / 数量 / 补图 / 删除 */}
           <View className="mt-2 rounded-[10px] border border-line px-3.5">
+            <View className="border-b border-line py-3">
+              <Pressable
+                className="flex-row items-center justify-center gap-1.5 rounded-lg bg-chip py-2.5"
+                disabled={deleting}
+                onPress={() => {
+                  if (isGuest) {
+                    router.push('/login');
+                    return;
+                  }
+                  router.push(`/goods/edit?id=${goodsId}`);
+                }}>
+                <Ionicons name="create-outline" size={16} color={palette.tint} />
+                <Text className="text-[14px] font-semibold text-tint">编辑周边</Text>
+              </Pressable>
+            </View>
             <View className="flex-row items-center justify-between gap-3 py-3">
               <Text className="text-base leading-6 text-ink">拥有状态</Text>
               <View className="flex-row items-center gap-2.5">

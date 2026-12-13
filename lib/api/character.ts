@@ -41,10 +41,14 @@ export async function listCharacters(keyword = ''): Promise<CharacterListItem[]>
   }));
 }
 
-/** 轻管理：新建人物（头像走管理端上传，移动端只录名称与简介） */
-export async function createCharacter(name: string, detail: string | null): Promise<{ id: number; name: string }> {
+/** 轻管理：新建人物。avatar 为已上传的桶内路径（可选），与管理端 createCharacter 对齐 */
+export async function createCharacter(
+  name: string,
+  detail: string | null,
+  avatar: string | null,
+): Promise<{ id: number; name: string }> {
   const created = await run(
-    supabase.from('character').insert({ name, detail }).select('id, name').single(),
+    supabase.from('character').insert({ name, detail, avatar }).select('id, name').single(),
   );
   return created as unknown as { id: number; name: string };
 }

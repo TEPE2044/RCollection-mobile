@@ -177,7 +177,7 @@ export default function GoodsScreen() {
         {session && (
           <Pressable
             className="ml-auto flex-row items-center gap-1 rounded-full bg-tint px-3 py-1.5"
-            onPress={() => router.push('/goods/new')}>
+            onPress={() => router.push('/goods/edit')}>
             <Text className="text-[15px] leading-[18px] font-medium text-white">＋</Text>
             <Text className="text-[13px] leading-[18px] font-medium text-white">新建</Text>
           </Pressable>

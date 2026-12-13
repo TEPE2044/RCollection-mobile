@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { decode } from 'base64-arraybuffer';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -21,35 +21,46 @@ import { useSession } from '@/hooks/use-session';
 import {
   addGoodsPics,
   createGoods,
+  removeGoodsPic,
   setGoodsCharacters,
   setGoodsTags,
+  updateGoods,
+  fetchGoodsForEdit,
 } from '@/lib/api/goods';
 import { listCharacters, ensureCharacter } from '@/lib/api/character';
 import { listProjects, ensureProject } from '@/lib/api/project';
 import { ensureTag } from '@/lib/api/tag';
-import { uploadBytes } from '@/lib/api/storage';
+import { signedUrls, uploadBytes } from '@/lib/api/storage';
 import { toApiError } from '@/lib/supabase';
 
 // 图片上传预检上限（与管理端 validateImageFile 同口径：10MB）
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
-// 待上传图：uri 供预览，bytes 为已解码数据，保存时逐张上传
-type PendingPic = { key: string; uri: string; bytes: Uint8Array; ext: string };
+// 表单图片项：picId 有值为已入库图（可标记删除，保存时删行+清文件）；blob 为本地新图（保存时上传）
+type FormPic = {
+  key: string;
+  preview: string;
+  picId?: number;
+  removed?: boolean;
+  blob?: { bytes: Uint8Array; ext: string };
+};
 
-type Option = { id: number; name: string; isNew?: boolean };
+type Option = { id: number; name: string };
 type TempRef = { kind: 'crt' | 'proj'; name: string };
 
-export default function NewGoodsScreen() {
+/** 录入/编辑周边：单页双模式（带 id 参数即编辑），字段与保存顺序完全对齐管理端 goods/edit */
+export default function GoodsEditScreen() {
+  const params = useLocalSearchParams<{ id?: string }>();
+  const editingId = params.id ? Number(params.id) : null;
   const session = useSession();
   const isGuest = !session;
 
-  // 图片区（管理端第一项）：多选/拍照，待上传队列，× 移除
-  const [pics, setPics] = useState<PendingPic[]>([]);
+  const [loadingEdit, setLoadingEdit] = useState(editingId !== null);
+  const [pics, setPics] = useState<FormPic[]>([]);
+  const [code, setCode] = useState('');
   const [name, setName] = useState('');
-  // 人物（多选）：id < 0 为「现场输入待新建」的临时项，保存时按名 ensure
   const [characters, setCharacters] = useState<Option[]>([]);
   const [selectedCharIds, setSelectedCharIds] = useState<number[]>([]);
-  // 作品（单选，可清空）
   const [projects, setProjects] = useState<Option[]>([]);
   const [pid, setPid] = useState<number | null>(null);
   const [tags, setTags] = useState<string[]>([]);
@@ -63,25 +74,52 @@ export default function NewGoodsScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // 临时新建项登记表：tempId -> 名称（与管理端 tempNames 同构）
+  // 临时新建项登记表：tempId -> 名称（负数 id；保存时按名 ensure 落库，同名必复用）
   const [tempRefs, setTempRefs] = useState<Record<number, TempRef>>({});
-  let tempSeq = useMemo(() => ({ n: 0 }), []);
+  const tempSeq = useMemo(() => ({ n: 0 }), []);
 
   useEffect(() => {
-    // 选项数据 anon 也可读；登录校验只在提交时做（session 异步恢复，挂载时判 isGuest 会误伤已登录用户）
     listCharacters()
       .then((rows) => setCharacters(rows.map((r) => ({ id: r.id, name: r.name }))))
       .catch((raw) => setError(toApiError(raw).message));
     listProjects()
       .then((rows) => setProjects(rows.map((r) => ({ id: r.id, name: r.name }))))
       .catch((raw) => setError(toApiError(raw).message));
-  }, []);
+
+    if (editingId !== null) {
+      fetchGoodsForEdit(editingId)
+        .then(async (row) => {
+          setCode(row.code);
+          setName(row.name);
+          setMemo(row.memo ?? '');
+          setHave(row.have);
+          setQty(row.qty);
+          setPid(row.pid);
+          setSelectedCharIds(row.characterIds);
+          setTags(row.tagNames);
+          const paths = row.pics.map((p) => p.pic);
+          const urls = paths.length ? await signedUrls(paths) : {};
+          setPics(
+            row.pics.map((p) => ({
+              key: `db-${p.id}`,
+              preview: urls[p.pic] ?? '',
+              picId: p.id,
+            })),
+          );
+          setLoadingEdit(false);
+        })
+        .catch((raw) => {
+          setError(toApiError(raw).message);
+          setLoadingEdit(false);
+        });
+    }
+  }, [editingId]);
 
   /** 选图统一入口：预检大小后进待上传队列（相册多选与拍照共用） */
   const stageAssets = async (assets: ImagePicker.ImagePickerAsset[]) => {
     let rejected = 0;
     let rejectMsg = '';
-    const staged: PendingPic[] = [];
+    const staged: FormPic[] = [];
     for (const asset of assets) {
       let size = asset.fileSize ?? 0;
       if (!size) {
@@ -100,7 +138,11 @@ export default function NewGoodsScreen() {
         rejectMsg = '图片读取失败';
         continue;
       }
-      staged.push({ key: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, uri: asset.uri, bytes, ext });
+      staged.push({
+        key: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        preview: asset.uri,
+        blob: { bytes, ext },
+      });
     }
     if (staged.length) setPics((list) => [...list, ...staged]);
     if (rejected) setError(rejected > 1 ? `${rejected} 张图片被跳过：${rejectMsg}` : rejectMsg);
@@ -138,6 +180,11 @@ export default function NewGoodsScreen() {
     await stageAssets(result.assets);
   };
 
+  /** 删除只做标记：置灰可恢复，真正删行+清文件推迟到保存（取消/返回无副作用，与管理端一致） */
+  const toggleRemoved = (key: string) => {
+    setPics((list) => list.map((p) => (p.key === key ? { ...p, removed: !p.removed } : p)));
+  };
+
   /** 保存前：只处理实际选中的临时项——按名查重落库（同名必复用），临时 id 换真实 id */
   const resolvePendingCreates = async (): Promise<{ charIds: number[]; pid: number | null }> => {
     let resolvedChars = [...selectedCharIds];
@@ -167,7 +214,7 @@ export default function NewGoodsScreen() {
     return { charIds: [...new Set(resolvedChars)], pid: resolvedPid };
   };
 
-  /** 保存：镜像管理端顺序——resolve 临时项 → ensure 标签 → 建周边（编号自动生成）→ 同步关联 → 传图 */
+  /** 保存：镜像管理端顺序——resolve 临时项 → ensure 标签 → 建/改周边 → 同步关联 → 图片（先删标记项再传新图） */
   const submit = async () => {
     if (isGuest) {
       router.push('/login');
@@ -187,25 +234,53 @@ export default function NewGoodsScreen() {
       const tagIds: number[] = [];
       for (const t of tags) tagIds.push((await ensureTag(t)).id);
 
-      const row = await createGoods({
-        name: trimmedName,
-        memo: memo.trim() || null,
-        have,
-        pid: resolvedPid,
-        qty,
-      });
-
-      await setGoodsCharacters(row.id, charIds);
-      await setGoodsTags(row.id, tagIds);
-
-      const paths: string[] = [];
-      for (const p of pics) {
-        const path = await uploadBytes(p.bytes, p.ext);
-        paths.push(path);
+      let gid: number;
+      let savedCode = '';
+      if (editingId !== null) {
+        await updateGoods(editingId, {
+          name: trimmedName,
+          memo: memo.trim() || null,
+          have,
+          pid: resolvedPid,
+          qty,
+        });
+        gid = editingId;
+        savedCode = code;
+      } else {
+        const row = await createGoods({
+          name: trimmedName,
+          memo: memo.trim() || null,
+          have,
+          pid: resolvedPid,
+          qty,
+        });
+        gid = row.id;
+        savedCode = row.code;
       }
-      await addGoodsPics(row.id, paths);
 
-      Alert.alert('已创建', `已创建，编号 ${row.code}`, [{ text: '好', onPress: () => router.back() }]);
+      await setGoodsCharacters(gid, charIds);
+      await setGoodsTags(gid, tagIds);
+
+      // 图片：先删标记删除的（行与存储文件一起删），再上传本地新图追加到末尾
+      for (const p of [...pics]) {
+        if (!p.removed || !p.picId) continue;
+        await removeGoodsPic(p.picId);
+        setPics((list) => list.filter((x) => x.key !== p.key));
+      }
+      const newPaths: string[] = [];
+      for (const p of pics) {
+        if (p.removed || !p.blob) continue;
+        const path = await uploadBytes(p.blob.bytes, p.blob.ext);
+        newPaths.push(path);
+      }
+      await addGoodsPics(gid, newPaths);
+
+      Alert.alert(
+        editingId !== null ? '已保存' : '已创建',
+        editingId !== null ? '已保存' : `已创建，编号 ${savedCode}`,
+        [{ text: '好', onPress: () => router.back() }],
+      );
+      setSubmitting(false);
     } catch (raw) {
       setError(toApiError(raw).message);
       setSubmitting(false);
@@ -218,22 +293,47 @@ export default function NewGoodsScreen() {
   const selectedProjectName =
     pid === null ? '' : projects.find((p) => p.id === pid)?.name ?? tempRefs[pid]?.name ?? '';
 
+  if (loadingEdit) {
+    return (
+      <View className="flex-1 items-center justify-center gap-3 bg-background">
+        <ActivityIndicator size="large" color="#7c5cff" />
+        <Text className="text-[13px] opacity-60 text-ink">正在载入周边信息…</Text>
+      </View>
+    );
+  }
+
   return (
     <View className="flex-1 bg-background">
-      <Stack.Screen options={{ title: '录入周边' }} />
+      <Stack.Screen options={{ title: editingId !== null ? '编辑周边' : '录入周边' }} />
       <ScrollView contentContainerClassName="gap-4 p-4" keyboardShouldPersistTaps="handled">
-        {/* 图片区：缩略图网格 + ＋ 添加（多选/拍照），与管理端字段顺序一致 */}
+        {/* 图片区：缩略图网格；已入库图删除为标记置灰（可恢复），本地新图 × 直接移除 */}
         <View className="gap-2">
           <Text className="text-[13px] font-semibold text-ink">图片</Text>
           <View className="flex-row flex-wrap gap-2">
             {pics.map((p) => (
               <View key={p.key} className="relative">
-                <Image key={p.key} source={{ uri: p.uri }} className="h-24 w-24 rounded-md border border-line" contentFit="cover" />
-                <Pressable
-                  className="absolute -right-1.5 -top-1.5 h-5 w-5 items-center justify-center rounded-full bg-black/60"
-                  onPress={() => setPics((list) => list.filter((x) => x.key !== p.key))}>
-                  <Ionicons name="close" size={13} color="#ffffff" />
-                </Pressable>
+                <Image
+                  source={{ uri: p.preview }}
+                  className={
+                    p.removed
+                      ? 'h-24 w-24 rounded-md border border-line opacity-40 grayscale'
+                      : 'h-24 w-24 rounded-md border border-line'
+                  }
+                  contentFit="cover"
+                />
+                {p.removed ? (
+                  <Pressable
+                    className="absolute inset-0 items-center justify-center rounded-md bg-black/30"
+                    onPress={() => toggleRemoved(p.key)}>
+                    <Text className="text-[12px] font-semibold text-white">恢复</Text>
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    className="absolute -right-1.5 -top-1.5 h-5 w-5 items-center justify-center rounded-full bg-black/60"
+                    onPress={() => toggleRemoved(p.key)}>
+                    <Ionicons name="close" size={13} color="#ffffff" />
+                  </Pressable>
+                )}
               </View>
             ))}
             <Pressable
@@ -292,7 +392,7 @@ export default function NewGoodsScreen() {
           </Pressable>
         </View>
 
-        {/* 标签：输入回车添加 chips + 既有标签建议 */}
+        {/* 标签：输入回车添加 chips */}
         <View className="gap-1.5">
           <Text className="text-[13px] font-semibold text-ink">标签</Text>
           <TextInput
@@ -307,7 +407,7 @@ export default function NewGoodsScreen() {
               setTagInput('');
             }}
           />
-          {(tags.length > 0) && (
+          {tags.length > 0 && (
             <View className="flex-row flex-wrap gap-1.5">
               {tags.map((t) => (
                 <Pressable
@@ -376,8 +476,16 @@ export default function NewGoodsScreen() {
           </View>
         </View>
 
+        {/* 编号：仅编辑态显示，只读（创建时由系统生成） */}
+        {editingId !== null && (
+          <View className="flex-row items-center justify-between rounded-lg border border-line bg-surface px-3.5 py-2.5">
+            <Text className="text-[13px] font-semibold text-ink">编号</Text>
+            <Text className="text-[15px] text-code">{code}</Text>
+          </View>
+        )}
+
         {isGuest && (
-          <Text className="text-[13px] leading-[18px] text-muted">登录后可录入周边，填写内容游客仅本地展示</Text>
+          <Text className="text-[13px] leading-[18px] text-muted">登录后可保存修改</Text>
         )}
         {error.length > 0 && <Text className="text-[14px] leading-5 text-danger">{error}</Text>}
 
@@ -425,7 +533,9 @@ export default function NewGoodsScreen() {
           const tempId = -tempSeq.n;
           setTempRefs((refs) => ({ ...refs, [tempId]: { kind: 'crt', name: query } }));
           // 新建项直接进选项列表：立即可见、可再点取消勾选（对齐管理端 n-select tag 行为）
-          setCharacters((list) => (list.some((o) => o.id === tempId) ? list : [...list, { id: tempId, name: query, isNew: true }]));
+          setCharacters((list) =>
+            list.some((o) => o.id === tempId) ? list : [...list, { id: tempId, name: query, isNew: true }],
+          );
           setSelectedCharIds((list) => [...list, tempId]);
         }}
       />
@@ -447,7 +557,9 @@ export default function NewGoodsScreen() {
           tempSeq.n += 1;
           const tempId = -tempSeq.n;
           setTempRefs((refs) => ({ ...refs, [tempId]: { kind: 'proj', name: query } }));
-          setProjects((list) => (list.some((o) => o.id === tempId) ? list : [...list, { id: tempId, name: query, isNew: true }]));
+          setProjects((list) =>
+            list.some((o) => o.id === tempId) ? list : [...list, { id: tempId, name: query, isNew: true }],
+          );
           setPid(tempId);
           setProjPickerVisible(false);
         }}
@@ -494,11 +606,8 @@ function OptionPickerModal({
 
   const kw = query.trim().toLowerCase();
   const filtered = kw ? options.filter((o) => o.name.toLowerCase().includes(kw)) : options;
-  const exactExisted =
-    query.trim() && options.some((o) => o.name.toLowerCase() === kw);
-  const tempMatch = Object.entries(tempRefs).find(
-    ([, ref]) => ref.name.toLowerCase() === kw,
-  );
+  const exactExisted = query.trim() && options.some((o) => o.name.toLowerCase() === kw);
+  const tempMatch = Object.entries(tempRefs).find(([, ref]) => ref.name.toLowerCase() === kw);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>

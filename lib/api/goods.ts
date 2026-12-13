@@ -147,14 +147,84 @@ export async function fetchGoodsDetail(id: number): Promise<GoodsDetail> {
   };
 }
 
-/** 轻管理：切换拥有状态 */
-export async function setGoodsHave(id: number, have: boolean): Promise<void> {
-  await run(supabase.from('goods').update({ have }).eq('id', id));
+/** 编辑页数据：在详情字段之上补 pid、图片行 id 与关联人物 id（镜像管理端 getGoods 所需字段） */
+export type GoodsForEdit = {
+  id: number;
+  code: string;
+  name: string;
+  memo: string | null;
+  have: boolean;
+  qty: number;
+  pid: number | null;
+  pics: Array<{ id: number; pic: string; sort: number }>;
+  characterIds: number[];
+  tagNames: string[];
+};
+
+export async function fetchGoodsForEdit(id: number): Promise<GoodsForEdit> {
+  const data = await run(
+    supabase
+      .from('goods')
+      .select(
+        'id, code, name, memo, have, qty, pid, goods_pic(id, pic, sort), goods_character(character(id, name)), goods_tag(tag(id, name))',
+      )
+      .eq('id', id)
+      .single(),
+  );
+  const row = data as unknown as {
+    id: number;
+    code: string;
+    name: string;
+    memo: string | null;
+    have: boolean;
+    qty: number;
+    pid: number | null;
+    goods_pic: Array<{ id: number; pic: string; sort: number }> | null;
+    goods_character: Array<{ character: { id: number; name: string } }> | null;
+    goods_tag: Array<{ tag: { name: string } }> | null;
+  };
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    memo: row.memo,
+    have: row.have,
+    qty: row.qty,
+    pid: row.pid,
+    pics: [...(row.goods_pic ?? [])].sort((a, b) => a.sort - b.sort),
+    characterIds: (row.goods_character ?? []).map((g) => g.character.id),
+    tagNames: (row.goods_tag ?? []).map((g) => g.tag.name),
+  };
 }
 
-/** 轻管理：修改数量（下限 1） */
+/** 轻管理：切换拥有状态（updated_at 同步刷新，与管理端"统一更新出口"口径一致） */
+export async function setGoodsHave(id: number, have: boolean): Promise<void> {
+  await run(
+    supabase.from('goods').update({ have, updated_at: new Date().toISOString() }).eq('id', id),
+  );
+}
+
+/** 轻管理：修改数量（下限 1，updated_at 同步刷新） */
 export async function setGoodsQty(id: number, qty: number): Promise<void> {
-  await run(supabase.from('goods').update({ qty: Math.max(1, qty) }).eq('id', id));
+  await run(
+    supabase
+      .from('goods')
+      .update({ qty: Math.max(1, qty), updated_at: new Date().toISOString() })
+      .eq('id', id),
+  );
+}
+
+/** 统一更新出口：updated_at 写死在函数内部（与管理端 updateGoods 一致） */
+export async function updateGoods(
+  id: number,
+  patch: { name?: string; memo?: string | null; have?: boolean; pid?: number | null; qty?: number },
+): Promise<void> {
+  await run(
+    supabase
+      .from('goods')
+      .update({ ...patch, updated_at: new Date().toISOString() })
+      .eq('id', id),
+  );
 }
 
 /** 轻管理：补图。上传图片文件并追加为 sort 最大的一张 */
@@ -167,10 +237,12 @@ export async function addGoodsPic(gid: number, data: Uint8Array, ext: string): P
   return path;
 }
 
-/** 轻管理：删除单张图片。删除关联行后连桶内文件一并清掉，不留孤儿文件 */
-export async function deleteGoodsPic(gid: number, pic: string): Promise<void> {
-  await run(supabase.from('goods_pic').delete().eq('gid', gid).eq('pic', pic));
-  await removePics([pic]);
+/** 轻管理：删除单张图片（按行 id）。删除关联行后连桶内文件一并清掉，不留孤儿文件 */
+export async function removeGoodsPic(picId: number): Promise<void> {
+  const data = await run(supabase.from('goods_pic').select('pic').eq('id', picId).single());
+  const path = (data as unknown as { pic: string }).pic;
+  await run(supabase.from('goods_pic').delete().eq('id', picId));
+  await removePics([path]);
 }
 
 /** 轻管理：删除周边整条。goods_pic/goods_character/goods_tag 行由外键级联清理，桶内图片文件一并删除 */

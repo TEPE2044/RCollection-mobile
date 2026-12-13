@@ -1,4 +1,8 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import { Image } from 'expo-image';
 import { router, Stack } from 'expo-router';
+import { decode } from 'base64-arraybuffer';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -9,20 +13,77 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as FileSystem from 'expo-file-system';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useSession } from '@/hooks/use-session';
 import { createCharacter } from '@/lib/api/character';
+import { uploadBytes } from '@/lib/api/storage';
 import { toApiError } from '@/lib/supabase';
 
-/** 新建人物：名称必填（同名会被唯一约束拦截），简介可选；头像仍走管理端上传 */
+// 头像上传预检上限（与管理端同口径：10MB）
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+type PendingAvatar = { uri: string; bytes: Uint8Array; ext: string };
+
+/** 新建人物：名称必填（同名会被唯一约束拦截），简介与配图可选 */
 export default function NewCharacterScreen() {
   const session = useSession();
   const isGuest = !session;
+  const [avatar, setAvatar] = useState<PendingAvatar | null>(null);
   const [name, setName] = useState('');
   const [detail, setDetail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  const stageAvatar = async (asset: ImagePicker.ImagePickerAsset) => {
+    let size = asset.fileSize ?? 0;
+    if (!size) {
+      const info = await FileSystem.getInfoAsync(asset.uri);
+      size = 'size' in info ? info.size : 0;
+    }
+    if (size > MAX_UPLOAD_BYTES) {
+      setError('图片超过 10MB 上限，请压缩后再选');
+      return;
+    }
+    const ext = asset.mimeType?.includes('png') ? 'png' : 'jpg';
+    const bytes = new Uint8Array(decode(asset.base64 ?? ''));
+    if (bytes.length === 0) {
+      setError('图片读取失败');
+      return;
+    }
+    setAvatar({ uri: asset.uri, bytes, ext });
+    setError('');
+  };
+
+  const handlePickAvatar = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setError('未获得相册访问权限，请在系统设置中开启');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.8,
+      base64: true,
+    });
+    if (result.canceled) return;
+    await stageAvatar(result.assets[0]);
+  };
+
+  const handleTakeAvatar = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      setError('未获得相机权限，请在系统设置中开启');
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      quality: 0.8,
+      base64: true,
+    });
+    if (result.canceled) return;
+    await stageAvatar(result.assets[0]);
+  };
 
   const submit = async () => {
     if (isGuest) {
@@ -38,7 +99,9 @@ export default function NewCharacterScreen() {
     setSubmitting(true);
     setError('');
     try {
-      const row = await createCharacter(trimmedName, detail.trim() || null);
+      // 配图可选：选了就在建档前上传，路径随行入库（与管理端 createCharacter 对齐）
+      const avatarPath = avatar ? await uploadBytes(avatar.bytes, avatar.ext) : null;
+      const row = await createCharacter(trimmedName, detail.trim() || null, avatarPath);
       Alert.alert('已创建', `人物「${row.name}」已录入。`, [
         { text: '好', onPress: () => router.back() },
       ]);
@@ -52,6 +115,41 @@ export default function NewCharacterScreen() {
     <View className="flex-1 bg-background">
       <Stack.Screen options={{ title: '新建人物' }} />
       <ScrollView contentContainerClassName="gap-4 p-4" keyboardShouldPersistTaps="handled">
+        {/* 配图可选：相册/拍照二选一格 */}
+        <View className="gap-2">
+          <Text className="text-[13px] font-semibold text-ink">头像（可选）</Text>
+          <View className="flex-row flex-wrap gap-2">
+            {avatar ? (
+              <View className="relative">
+                <Image
+                  source={{ uri: avatar.uri }}
+                  className="h-24 w-24 rounded-md border border-line"
+                  contentFit="cover"
+                  contentPosition="top"
+                />
+                <Pressable
+                  className="absolute -right-1.5 -top-1.5 h-5 w-5 items-center justify-center rounded-full bg-black/60"
+                  onPress={() => setAvatar(null)}>
+                  <Ionicons name="close" size={13} color="#ffffff" />
+                </Pressable>
+              </View>
+            ) : (
+              <>
+                <Pressable
+                  className="h-24 w-24 items-center justify-center rounded-md border border-dashed border-line bg-surface"
+                  onPress={() => void handlePickAvatar()}>
+                  <Ionicons name="image-outline" size={24} color="#9ca3af" />
+                </Pressable>
+                <Pressable
+                  className="h-24 w-24 items-center justify-center rounded-md border border-dashed border-line bg-surface"
+                  onPress={() => void handleTakeAvatar()}>
+                  <Ionicons name="camera-outline" size={24} color="#9ca3af" />
+                </Pressable>
+              </>
+            )}
+          </View>
+        </View>
+
         <View className="gap-1.5">
           <Text className="text-[13px] font-semibold text-ink">名称 *</Text>
           <TextInput
