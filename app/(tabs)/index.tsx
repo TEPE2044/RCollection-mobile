@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -9,12 +9,14 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 
 import { GridSkeleton } from '@/components/GridSkeleton';
 import { PLACEHOLDER_GOODS } from '@/components/placeholders';
 import { StateView } from '@/components/StateView';
 import { TopSearchBar } from '@/components/TopSearchBar';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useSession } from '@/hooks/use-session';
 import { Colors } from '@/constants/theme';
 import { fetchGoodsPage, type GoodsCard } from '@/lib/api/goods';
 import { signedUrls } from '@/lib/api/storage';
@@ -43,6 +45,8 @@ export default function GoodsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [haveFilter, setHaveFilter] = useState<HaveFilter>(undefined);
+  // 登录态决定「新建周边」入口是否显示
+  const session = useSession();
 
   const load = useCallback(
     async (reset: boolean) => {
@@ -79,11 +83,13 @@ export default function GoodsScreen() {
     [page, cards.length, haveFilter],
   );
 
-  // 首次加载与切换拥有状态筛选都从第 0 页重新拉取
-  useEffect(() => {
-    load(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [haveFilter]);
+  // 首次加载、切筛选、以及每次回到本页（新建/删除/补图后返回）都从第 0 页重拉
+  useFocusEffect(
+    useCallback(() => {
+      load(true);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [haveFilter]),
+  );
 
   // 2 列网格：格子 w-1/2 + 5px 内距组成 10px 间隙，末行单元素天然保持半宽不拉伸
   const renderItem = ({ item }: { item: GoodsCard }) => {
@@ -148,8 +154,8 @@ export default function GoodsScreen() {
   return (
     <View className="flex-1 bg-background">
       <TopSearchBar />
-      {/* 拥有状态筛选 chips：全部 / 已拥有 / 未拥有 */}
-      <View className="flex-row items-start gap-2 px-3 pb-2">
+      {/* 拥有状态筛选 chips：全部 / 已拥有 / 未拥有；登录用户右侧有新建入口 */}
+      <View className="flex-row items-center gap-2 px-3 pb-2">
         {HAVE_FILTERS.map((f) => {
           const selected = haveFilter === f.value;
           return (
@@ -168,6 +174,14 @@ export default function GoodsScreen() {
             </Pressable>
           );
         })}
+        {session && (
+          <Pressable
+            className="ml-auto flex-row items-center gap-1 rounded-full bg-tint px-3 py-1.5"
+            onPress={() => router.push('/goods/new')}>
+            <Text className="text-[15px] leading-[18px] font-medium text-white">＋</Text>
+            <Text className="text-[13px] leading-[18px] font-medium text-white">新建</Text>
+          </Pressable>
+        )}
       </View>
       <FlatList
         className="flex-1"

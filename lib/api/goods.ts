@@ -180,3 +180,29 @@ export async function deleteGoods(id: number): Promise<void> {
   await run(supabase.from('goods').delete().eq('id', id));
   await removePics(paths);
 }
+
+/** 轻管理：新建周边。编号全局唯一（撞号会由唯一约束拒绝）；pid 可空；关联人物仍走管理端 */
+export async function createGoods(input: {
+  code: string;
+  name: string;
+  memo: string | null;
+  pid: number | null;
+  have: boolean;
+  qty: number;
+}): Promise<number> {
+  const data = await run(
+    supabase
+      .from('goods')
+      .insert({
+        code: input.code,
+        name: input.name,
+        memo: input.memo,
+        pid: input.pid,
+        have: input.have,
+        qty: Math.max(1, input.qty),
+      })
+      .select('id')
+      .single(),
+  );
+  return (data as unknown as { id: number }).id;
+}
