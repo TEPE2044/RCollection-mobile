@@ -10,6 +10,7 @@
     "newArchEnabled": true,
     "android": {
       "package": "com.rcollection.app",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#DCE9F8",
         "foregroundImage": "./assets/images/mira-icon.jpg"
